@@ -3,8 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const BADGE = {
   CSR: "bg-emerald-50 text-emerald-700",
   Tender: "bg-amber-50 text-amber-700",
+  Grants: "bg-violet-50 text-violet-700",
 };
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// An article can match more than one feed (a CSR grant, say); the server sends every
+// category it matched in `categories`. (`category` alone is still understood.)
+const catsOf = (item) => item.categories || (item.category ? [item.category] : []);
 
 // ------------------------------------------------------------------ dates (local time)
 const pad = (n) => String(n).padStart(2, "0");
@@ -94,6 +99,14 @@ const IconDoc = (p) => (
     <path d="M14 3v4h4M10 12h5M10 16h5" />
   </svg>
 );
+// Grants: a banknote with a coin in the middle
+const IconGrant = (p) => (
+  <svg {...sv} className={p.className}>
+    <rect x="3" y="6.5" width="18" height="11" rx="2" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M6.5 10h.01M17.5 14h.01" />
+  </svg>
+);
 const IconSearch = (p) => (
   <svg {...sv} className={p.className}>
     <circle cx="11" cy="11" r="7" />
@@ -134,6 +147,7 @@ function SummaryCard({ title, value, pct, note, Icon, tone, active, onClick }) {
     blue: ["border-sky-100 from-sky-50 to-blue-100/60", "bg-blue-100 text-blue-600", "text-blue-600"],
     green: ["border-emerald-100 from-emerald-50 to-green-100/60", "bg-emerald-100 text-emerald-600", "text-emerald-600"],
     orange: ["border-orange-100 from-orange-50 to-amber-100/50", "bg-orange-100 text-orange-500", "text-orange-500"],
+    violet: ["border-violet-100 from-violet-50 to-purple-100/60", "bg-violet-100 text-violet-600", "text-violet-600"],
   }[tone];
   return (
     <div
@@ -246,7 +260,7 @@ function DateRangePicker({ range, label, presets, onChange }) {
 export default function DailyUpdatesModule() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState("All"); // "All" | "CSR" | "Tender", set by clicking the cards
+  const [tab, setTab] = useState("All"); // "All" | "CSR" | "Tender" | "Grants", set by clicking the cards
   const [range, setRange] = useState({ key: "7d" });
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -276,7 +290,8 @@ export default function DailyUpdatesModule() {
   const inRange = useMemo(() => (items || []).filter((i) => inBounds(i, bounds)), [items, bounds]);
   const prevRange = useMemo(() => (prevBounds ? (items || []).filter((i) => inBounds(i, prevBounds)) : null), [items, prevBounds]);
 
-  const countOf = (list, cat) => (cat === "All" ? list.length : list.filter((i) => i.category === cat).length);
+  // "All" counts each article once; a category counts the articles that matched it
+  const countOf = (list, cat) => (cat === "All" ? list.length : list.filter((i) => catsOf(i).includes(cat)).length);
   const stat = (cat) => ({
     value: countOf(inRange, cat),
     pct: prevRange ? pctChange(countOf(inRange, cat), countOf(prevRange, cat)) : null,
@@ -295,7 +310,7 @@ export default function DailyUpdatesModule() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return inRange.filter(
-      (i) => (tab === "All" || i.category === tab) && (!q || `${i.title} ${i.source}`.toLowerCase().includes(q))
+      (i) => (tab === "All" || catsOf(i).includes(tab)) && (!q || `${i.title} ${i.source}`.toLowerCase().includes(q))
     );
   }, [inRange, tab, search]);
 
@@ -326,6 +341,7 @@ export default function DailyUpdatesModule() {
   const all = stat("All");
   const csr = stat("CSR");
   const tender = stat("Tender");
+  const grants = stat("Grants");
   const listTitle = tab === "All" ? "Latest updates" : `${tab} updates`;
 
   return (
@@ -333,7 +349,7 @@ export default function DailyUpdatesModule() {
       {/* Top bar: description (left), date range + refresh (right) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-500">
-          CSR and Tender news from your Google News feeds
+          CSR, Tender and Grants news from your Google News feeds
           {updatedAt && ` · Updated ${updatedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`}
         </p>
         <div className="flex items-center gap-3">
@@ -350,12 +366,12 @@ export default function DailyUpdatesModule() {
       </div>
 
       {/* Summary cards: click one to filter the list below */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         <SummaryCard
           title="Total Updates"
           value={all.value}
           pct={all.pct}
-          note="CSR + Tender in this range"
+          note="CSR + Tender + Grants in this range"
           Icon={IconNewsBig}
           tone="blue"
           active={tab === "All"}
@@ -380,6 +396,16 @@ export default function DailyUpdatesModule() {
           tone="orange"
           active={tab === "Tender"}
           onClick={() => setTab(tab === "Tender" ? "All" : "Tender")}
+        />
+        <SummaryCard
+          title="Grants Updates"
+          value={grants.value}
+          pct={grants.pct}
+          note="Click to show Grants only"
+          Icon={IconGrant}
+          tone="violet"
+          active={tab === "Grants"}
+          onClick={() => setTab(tab === "Grants" ? "All" : "Grants")}
         />
       </div>
 
@@ -417,9 +443,13 @@ export default function DailyUpdatesModule() {
                 {list.map((i, n) => (
                   <div key={`${i.link}-${n}`} className="rounded-xl border border-slate-100 px-4 py-3 flex items-start justify-between gap-4 hover:border-slate-200">
                     <div className="min-w-0">
-                      <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold mb-1 ${BADGE[i.category] || "bg-slate-100 text-slate-600"}`}>
-                        {i.category}
-                      </span>
+                      <div className="flex flex-wrap gap-1.5 mb-1">
+                        {catsOf(i).map((c) => (
+                          <span key={c} className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${BADGE[c] || "bg-slate-100 text-slate-600"}`}>
+                            {c}
+                          </span>
+                        ))}
+                      </div>
                       <p className="font-semibold text-navy-900">{i.title}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {i.source}
