@@ -10,7 +10,7 @@ import MailComposeModal from "./MailComposeModal.jsx";
 import { RemarksCell, CallsCell, remarksForExport } from "./DonorExtras.jsx";
 import { useDonorExtras } from "../lib/useDonorExtras.js";
 import { useStageHistory } from "../lib/useStageHistory.js";
-import { daysBetween, fmtDate } from "../lib/stageDates.js";
+import { daysBetween, fmtDate, stageSinceOf } from "../lib/stageDates.js";
 import { CreatedCell } from "./StageDates.jsx";
 
 const DEFAULT_FILTERS = { platform: null, kam: null, spoc: null, type: null, donorType: null, category: null, stageName: null };
@@ -125,6 +125,12 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
   const stage = useStageHistory(dealIds, open && hasCreated && hasDealIds);
   // The history of one row — or the reason there is none (the whole request failed).
   const historyOf = (d) => stage.byId[d.dealId] || (stage.status === "error" ? { error: stage.error || "Stage history unavailable" } : undefined);
+  // Days the deal has been in the stage it is in now (the same number the Creation Timeline
+  // shows as "N days so far"); null until the stage history has loaded or when it isn't available.
+  const daysInStage = (d) => {
+    const since = stageSinceOf({ stage: d.stage, createdTime: d.createdTime }, historyOf(d));
+    return since ? daysBetween(since.at) : null;
+  };
   const rows = useMemo(
     () => (hasCategory ? donors.map((d) => (d.category ? d : { ...d, category: "—" })) : donors),
     [donors, hasCategory]
@@ -226,7 +232,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
     downloadCsv(
       `${heading.replace(/[^\w\- ]+/g, "").trim() || "donor-list"}.csv`,
       [
-        "S.No",
+        "#",
         "Donor",
         "Amount",
         ...(hasCreated ? ["Created", "Days since created"] : []),
@@ -340,7 +346,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                   style={{ position: "sticky", left: ckW, width: NUM_W, minWidth: NUM_W, maxWidth: NUM_W }}
                   className="px-4 py-2 font-semibold bg-white z-20"
                 >
-                  S.No
+                  #
                 </th>
                 <th
                   style={{
@@ -539,7 +545,11 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                       <CreatedCell deal={d} history={historyOf(d)} loading={stage.status === "loading"} />
                     </td>
                   )}
-                  {hasStages && <td className="px-4 py-2 whitespace-nowrap">{d.stage || "—"}</td>}
+                  {hasStages && (
+                    <td className="px-4 py-2 whitespace-nowrap">
+                      {d.stage ? `${d.stage}${daysInStage(d) != null ? ` - ${daysInStage(d)} ${daysInStage(d) === 1 ? "day" : "days"}` : ""}` : "—"}
+                    </td>
+                  )}
                   {(() => {
                     const platformTd = <td className="px-4 py-2 whitespace-nowrap">{d.platform}</td>;
                     const kamTd = <td className="px-4 py-2 whitespace-nowrap">{d.kam}</td>;

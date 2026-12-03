@@ -357,8 +357,32 @@ function MonthBreakdown({ month, deals, amount, donorType }) {
   );
 }
 
-function EngagementPill({ engaged }) {
-  return engaged ? (
+// The Engagement Status shown for a donor. Being in the pipeline adds to the
+// plain engaged / not engaged result:
+//   engaged + in pipeline      -> "Engaged+Pipeline"
+//   not engaged + in pipeline  -> "Pipeline"
+//   engaged, no pipeline       -> "Engaged"
+//   not engaged, no pipeline   -> "Not Engaged"
+const STATUS_ENGAGED = ["Engaged", "Engaged+Pipeline"];
+const STATUS_NOT_ENGAGED = ["Not Engaged", "Pipeline"];
+const statusLabel = (engaged, inPipeline) =>
+  engaged ? (inPipeline ? "Engaged+Pipeline" : "Engaged") : inPipeline ? "Pipeline" : "Not Engaged";
+const sameList = (a, b) => a != null && a.length === b.length && b.every((v) => a.includes(v));
+
+function EngagementPill({ status }) {
+  if (status === "Engaged+Pipeline")
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 whitespace-nowrap">
+        <IconCheckCircle className="w-3.5 h-3.5" /> Engaged+<span className="text-amber-500">Pipeline</span>
+      </span>
+    );
+  if (status === "Pipeline")
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 whitespace-nowrap">
+        <IconClipboard className="w-3.5 h-3.5" /> Pipeline
+      </span>
+    );
+  return status === "Engaged" ? (
     <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap">
       <IconCheckCircle className="w-3.5 h-3.5" /> Engaged
     </span>
@@ -423,7 +447,7 @@ const COLUMN_DEFS = {
   fy1Month: (r) => r.fy1Month || "",
   fy2Type: (r) => r.fy2Type || "",
   fy2Month: (r) => r.fy2Month || "",
-  engaged: (r) => (r.engaged ? "Engaged" : "Not Engaged"),
+  engaged: (r, totals) => statusLabel(r.engaged, !!totals?.get(r.account)?.hasPipeline),
   platform: (r) => r.platform || "",
   spoc: (r) => r.spoc || "",
   kam: (r) => r.kam || "",
@@ -737,7 +761,7 @@ export default function EngagementStatusModule() {
         if (key === "fy1Type" || key === "fy2Type" || key === "fy1Month" || key === "fy2Month") continue; // handled above
         const selected = filters[key];
         if (selected == null) continue;
-        const value = COLUMN_DEFS[key](r);
+        const value = COLUMN_DEFS[key](r, donorTotals);
         if (!value || !selected.includes(value)) return false;
       }
       return true;
@@ -746,8 +770,8 @@ export default function EngagementStatusModule() {
     if (withSort && sortColumn && sortDir) {
       const getValue = COLUMN_DEFS[sortColumn];
       rows = [...rows].sort((a, b) => {
-        const av = getValue(a);
-        const bv = getValue(b);
+        const av = getValue(a, donorTotals);
+        const bv = getValue(b, donorTotals);
         const aEmpty = av == null || av === "";
         const bEmpty = bv == null || bv === "";
         // Blank/null values always sink to the bottom regardless of direction.
@@ -789,7 +813,7 @@ export default function EngagementStatusModule() {
         continue;
       }
       pool.forEach((r) => {
-        const v = COLUMN_DEFS[key](r);
+        const v = COLUMN_DEFS[key](r, donorTotals);
         if (v) set.add(v);
       });
       out[key] = [...set].sort();
@@ -982,8 +1006,8 @@ export default function EngagementStatusModule() {
         </SummaryCardShell>
 
         <SummaryCardShell
-          active={filters.engaged != null && filters.engaged.length === 1 && filters.engaged[0] === "Engaged"}
-          onClick={() => setFilters((prev) => ({ ...prev, engaged: ["Engaged"] }))}
+          active={sameList(filters.engaged, STATUS_ENGAGED)}
+          onClick={() => setFilters((prev) => ({ ...prev, engaged: STATUS_ENGAGED }))}
         >
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs uppercase tracking-wide text-slate-500 font-bold">Engaged Donors</p>
@@ -1009,8 +1033,8 @@ export default function EngagementStatusModule() {
         </SummaryCardShell>
 
         <SummaryCardShell
-          active={filters.engaged != null && filters.engaged.length === 1 && filters.engaged[0] === "Not Engaged"}
-          onClick={() => setFilters((prev) => ({ ...prev, engaged: ["Not Engaged"] }))}
+          active={sameList(filters.engaged, STATUS_NOT_ENGAGED)}
+          onClick={() => setFilters((prev) => ({ ...prev, engaged: STATUS_NOT_ENGAGED }))}
         >
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs uppercase tracking-wide text-slate-500 font-bold">Not Engaged Donors</p>
@@ -1105,7 +1129,7 @@ export default function EngagementStatusModule() {
                   !first ? "" : t.diffAmount ?? "",
                   !first || !t.hasPipeline ? "" : t.pipelineAmount,
                   !first ? "" : (t.pipelineMonths || []).join(", "),
-                  r.engaged ? "Engaged" : "Not Engaged",
+                  COLUMN_DEFS.engaged(r, donorTotals),
                   r.kam || "",
                   r.donorType || "",
                   !first ? "" : remarksForExport(remarksById[r.accountId]),
@@ -1335,7 +1359,7 @@ export default function EngagementStatusModule() {
                     )}
                     {!isContinuation && (
                       <td rowSpan={span} className="px-3 py-2.5 text-center border-l border-slate-100 align-middle">
-                        <EngagementPill engaged={r.engaged} />
+                        <EngagementPill status={COLUMN_DEFS.engaged(r, donorTotals)} />
                       </td>
                     )}
                     {!isContinuation && (

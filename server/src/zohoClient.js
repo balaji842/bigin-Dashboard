@@ -358,6 +358,38 @@ async function findPipelineExtraFields() {
   return { ok: true, donationType: byLabel("donationtype"), donor: byLabel("donor") };
 }
 
+// The SPOC on a company (Companies -> SPOC) is the donor's CURRENT owner — it is
+// what gets changed when a donor is handed over — while each deal keeps the SPOC it
+// was created with (closed deals are history and aren't rewritten). So the dashboard
+// treats the company's SPOC as the donor's SPOC: every deal's `Spoc` is replaced with
+// it when the company has one. A company with no SPOC keeps its deals' own values,
+// and if the companies can't be read at all, the deals are left exactly as they are.
+const COMPANY_SPOC_FIELD = "SPOC_Name";
+
+async function applyCompanySpoc(deals) {
+  try {
+    const accounts = await fetchAllRecords("Accounts", { fields: `Account_Name,${COMPANY_SPOC_FIELD}` });
+    const spocById = new Map();
+    for (const a of accounts) {
+      const v = a?.[COMPANY_SPOC_FIELD];
+      const name = v && typeof v === "object" ? v.name ?? v.value ?? "" : v;
+      if (a?.id != null && String(name || "").trim()) spocById.set(String(a.id), String(name).trim());
+    }
+    let changed = 0;
+    for (const d of deals) {
+      const id = d?.Account_Name?.id != null ? String(d.Account_Name.id) : null;
+      const spoc = id ? spocById.get(id) : null;
+      if (spoc && d.Spoc !== spoc) {
+        d.Spoc = spoc;
+        changed++;
+      }
+    }
+    console.log(`[zohoClient] Company SPOC applied to ${changed} deals (${spocById.size} companies have a SPOC).`);
+  } catch (err) {
+    console.warn(`[zohoClient] Couldn't read the companies' SPOC (${err.message}); deals keep their own SPOC.`);
+  }
+}
+
 async function fetchAllPipelines() {
   if (!pipelineExtrasPromise) {
     pipelineExtrasPromise = findPipelineExtraFields().catch((err) => {
@@ -383,6 +415,7 @@ async function fetchAllPipelines() {
     const fields = [DEFAULT_FIELDS.Pipelines, ...requested].join(",");
     try {
       const records = await fetchAllRecords("Pipelines", { fields });
+      await applyCompanySpoc(records);
       for (const [key, api] of extras) if (key !== api) for (const r of records) r[key] = r[api];
       const missing = wanted.filter(([key]) => !extras.some(([k]) => k === key)).map(([key]) => key);
       if (missing.length) console.warn(`[zohoClient] Loaded deals WITHOUT: ${missing.join(", ")} — those columns will be empty.`);

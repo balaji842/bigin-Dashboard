@@ -3,9 +3,7 @@ import { fetchAllNotes } from "../zohoClient.js";
 // Bigin Notes, kept in memory — the same idea as pipelinesCache.js, so the
 // Overview page never waits on Zoho for them:
 //   - younger than FRESH_MS      -> straight from memory.
-//   - FRESH_MS .. STALE_OK_MS    -> also instant; a fresh copy is pulled in
-//                                   the background for the next request.
-//   - older, or nothing cached   -> has to wait for Zoho.
+//   - older, or nothing cached   -> pulled fresh from Zoho.
 //
 // Notes are a "nice to have" next to the pipeline data, so a failure here
 // (for example the Zoho token not having the notes permission) must never
@@ -13,8 +11,10 @@ import { fetchAllNotes } from "../zohoClient.js";
 // minute and re-thrown straight away instead of hitting Zoho again on
 // every request.
 
-const FRESH_MS = 5 * 60 * 1000;
-const STALE_OK_MS = 30 * 60 * 1000;
+// Short on purpose: a note added in Bigin should show up within seconds.
+// Older than this, the next request waits for a fresh pull (a second or two);
+// if Zoho fails, the last copy is used instead.
+const FRESH_MS = 10 * 1000;
 const RETRY_AFTER_ERROR_MS = 60 * 1000;
 
 let cached = null;
@@ -44,18 +44,19 @@ function startFetch() {
 }
 
 export async function getNotes({ force = false } = {}) {
-  if (!force && cached) {
-    const age = Date.now() - cachedAt;
-    if (age < FRESH_MS) return cached;
-    if (age < STALE_OK_MS) {
-      startFetch().catch((err) => console.error("[notesCache] background refresh failed:", err.message));
-      return cached;
-    }
-  }
+  if (!force && cached && Date.now() - cachedAt < FRESH_MS) return cached;
   if (!force && !cached && lastError && Date.now() - lastErrorAt < RETRY_AFTER_ERROR_MS) {
     throw lastError;
   }
-  return startFetch();
+  try {
+    return await startFetch();
+  } catch (err) {
+    if (cached) {
+      console.error("[notesCache] refresh failed, using the last copy:", err.message);
+      return cached;
+    }
+    throw err;
+  }
 }
 
 export function invalidateNotesCache() {

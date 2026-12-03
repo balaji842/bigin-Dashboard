@@ -655,7 +655,9 @@ export default function StandardPipelineModule() {
   // Generic donor-list popup for any donor count on this page (KPI
   // cards, breakdown table rows, Projected Conversion Month table).
   const [drilldown, setDrilldown] = useState(null); // { title, rows } | null
-  const openDrilldown = (title, rows) => setDrilldown({ title, rows });
+  // Every donor-count popup lists its donors in pipeline-stage order (Meeting Scheduled first …),
+  // the same order as the By Stage table and the Projected conversion month popup.
+  const openDrilldown = (title, rows) => setDrilldown({ title, rows: sortRowsByStage(rows) });
 
   // Remarks (Bigin Notes) and Calls (Bigin Activities -> Calls) per donor,
   // for the two extra columns of the Donor History table; and the donor
@@ -896,7 +898,7 @@ export default function StandardPipelineModule() {
                               type="button"
                               onClick={() =>
                                 m.donors > 0 &&
-                                openDrilldown(m.name, sortRowsByStage(filterRows(scoped.table, (r) => r.expectedMonth === m.name)))
+                                openDrilldown(m.name, filterRows(scoped.table, (r) => r.expectedMonth === m.name))
                               }
                               disabled={m.donors === 0}
                               className={`font-semibold ${

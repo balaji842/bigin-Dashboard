@@ -28,11 +28,11 @@ export function daysBetween(from, to = new Date()) {
   return Math.max(0, Math.round((startOfDay(b) - startOfDay(a)) / 86400000));
 }
 
-/** 0 → "today", 1 → "1 day ago", 12 → "12 days ago". */
+/** 0 → "today", 1 → "1 day", 12 → "12 days". */
 export function agoLabel(days) {
   if (days == null) return "";
   if (days === 0) return "today";
-  return days === 1 ? "1 day ago" : `${days} days ago`;
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 /** 3 → "3 days", 1 → "1 day", 0 → "same day". */

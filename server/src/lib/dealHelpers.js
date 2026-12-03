@@ -407,11 +407,13 @@ export function buildOverallComparison(closedDonors) {
 // ignored. Returns { [accountId]: [{ title, content, createdTime, author }] },
 // newest first.
 // ---------------------------------------------------------------------
-export function buildDonorRemarks(notes, accountIds) {
+export function buildDonorRemarks(notes, accountIds, dealToAccount) {
   const wanted = accountIds instanceof Set ? accountIds : new Set(accountIds);
   const out = {};
   for (const n of notes || []) {
-    const id = n?.Parent_Id?.id != null ? String(n.Parent_Id.id) : null;
+    let id = n?.Parent_Id?.id != null ? String(n.Parent_Id.id) : null;
+    // A note written on a pipeline record (deal) belongs to that deal's company.
+    if (id && !wanted.has(id) && dealToAccount?.has(id)) id = dealToAccount.get(id);
     if (!id || !wanted.has(id)) continue;
     const title = String(n.Note_Title || "").trim();
     const content = String(n.Note_Content || "").trim();

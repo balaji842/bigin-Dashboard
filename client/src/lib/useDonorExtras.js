@@ -50,16 +50,23 @@ export function useDonorExtras(enabled = true) {
     if (!enabled) return undefined;
     let cancelled = false;
 
-    fetch("/api/crm-analysis/donor-remarks")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((json) => {
-        if (cancelled) return;
-        setRemarksById(json.remarks || {});
-        setRemarksNote(json.error || null);
-      })
-      .catch((e) => {
-        if (!cancelled) setRemarksNote(`Remarks couldn't be loaded (${e.message}).`);
-      });
+    // Remarks are re-read every 20 seconds and whenever the tab is shown again,
+    // so a note added in Bigin appears within seconds without a page refresh.
+    const loadRemarks = (silent) =>
+      fetch("/api/crm-analysis/donor-remarks")
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((json) => {
+          if (cancelled) return;
+          setRemarksById(json.remarks || {});
+          setRemarksNote(json.error || null);
+        })
+        .catch((e) => {
+          if (!cancelled && !silent) setRemarksNote(`Remarks couldn't be loaded (${e.message}).`);
+        });
+    loadRemarks(false);
+    const timer = setInterval(() => !document.hidden && loadRemarks(true), 20000);
+    const onVisible = () => !document.hidden && loadRemarks(true);
+    document.addEventListener("visibilitychange", onVisible);
 
     fetch("/api/crm-analysis/donor-calls")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -74,6 +81,8 @@ export function useDonorExtras(enabled = true) {
 
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [enabled]);
 

@@ -11,8 +11,9 @@ import OverallComparisonModule from "./components/OverallComparisonModule.jsx";
 import CERDashboardModule from "./components/CERDashboardModule.jsx";
 import OtherDashboardsModule from "./components/OtherDashboardsModule.jsx";
 import LoginGate, { isUnlocked } from "./components/LoginGate.jsx";
-import AIChatbot from "./components/AIChatbot.jsx";
+import MeetingsModule from "./components/MeetingsModule.jsx";
 import DailyUpdatesModule from "./components/DailyUpdatesModule.jsx";
+import AIChatbot from "./components/AIChatbot.jsx";
 
 const PAGE_TITLES = {
   "closed-donors": {
@@ -41,14 +42,19 @@ const PAGE_TITLES = {
   },
   "cer-dashboard": {
     title: "CER Dashboard",
-    // sub: "Track and manage Corporate and Individual donations for education and community development.",
+    sub: "Track and manage Corporate and Individual donations for education and community development.",
   },
-   "daily-updates": {
+  "daily-updates": {
     title: "Daily Updates",
+    sub: "",
+  },
+     meetings: {
+    title: "Meetings",
+    sub: "Collector, department and donor meetings and school visits logged in Bigin (Activities → Events).",
   },
      "other-dashboards": {
      title: "Other Dashboards",
-    //  sub: "Dashboards for the Rhapsody and IGCC donation categories, which are not part of the NSNOP numbers on the other pages.",
+     sub: "Dashboards for the Rhapsody and IGCC donation categories, which are not part of the NSNOP numbers on the other pages.",
    },
 };
 
@@ -123,6 +129,7 @@ export default function App() {
           {activePage === "closed-donors" && <ClosedDealsModule />}
           {activePage === "cer-dashboard" && <CERDashboardModule />}
           {activePage === "other-dashboards" && <OtherDashboardsModule />}
+          {activePage === "meetings" && <MeetingsModule />}
           {activePage === "daily-updates" && <DailyUpdatesModule />}
         </main>
 

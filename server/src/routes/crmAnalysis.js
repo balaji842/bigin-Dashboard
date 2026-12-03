@@ -35,6 +35,7 @@ import {
   donorFieldOf,
 } from "../lib/dealHelpers.js";
 import { getNotes, invalidateNotesCache } from "../lib/notesCache.js";
+import { getEvents } from "../lib/eventsCache.js";
 import { getCalls, invalidateCallsCache } from "../lib/callsCache.js";
 import { getPhones, invalidatePhonesCache } from "../lib/phonesCache.js";
 import { getStageHistories, invalidateStageHistoryCache } from "../lib/stageHistoryCache.js";
@@ -1270,11 +1271,16 @@ router.get("/crm-analysis/engagement-status", async (req, res) => {
 router.get("/crm-analysis/donor-remarks", async (_req, res) => {
   try {
     const donors = await getPipelines({ category: "all" });
-    const accountIds = new Set(
-      donors.map((d) => (d.Account_Name?.id != null ? String(d.Account_Name.id) : null)).filter(Boolean)
-    );
+    const accountIds = new Set();
+    const dealToAccount = new Map(); // notes can sit on a pipeline record instead of the company
+    for (const d of donors) {
+      const accId = d.Account_Name?.id != null ? String(d.Account_Name.id) : null;
+      if (!accId) continue;
+      accountIds.add(accId);
+      if (d.id != null) dealToAccount.set(String(d.id), accId);
+    }
     const notes = await getNotes();
-    res.json({ remarks: buildDonorRemarks(notes, accountIds), generatedAt: new Date().toISOString() });
+    res.json({ remarks: buildDonorRemarks(notes, accountIds, dealToAccount), generatedAt: new Date().toISOString() });
   } catch (err) {
     const code = err?.body?.code || "";
     const scopeProblem = err?.status === 401 || err?.status === 403 || /SCOPE|AUTHORIZ|PERMISSION/i.test(code);
@@ -1286,6 +1292,47 @@ router.get("/crm-analysis/donor-remarks", async (_req, res) => {
         : `Remarks unavailable: ${err.message}`,
       generatedAt: new Date().toISOString(),
     });
+  }
+});
+
+// GET /api/crm-analysis/meetings
+//
+// The Meetings page: Bigin Events (Activities -> Events) that carry a
+// "Meeting Update Tracker" of Collector Meetings, Department Meetings, Donor
+// Meetings or School Visits — the same four views Bigin shows. Newest first.
+const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits"];
+const plain = (v) => {
+  if (v == null) return "";
+  if (Array.isArray(v)) return v.map(plain).filter(Boolean).join(", ");
+  if (typeof v === "object") return String(v.name ?? v.display_value ?? v.value ?? "").trim();
+  return String(v).trim();
+};
+router.get("/crm-analysis/meetings", async (req, res) => {
+  try {
+    const events = await getEvents({ force: req.query.refresh === "1" });
+    const meetings = [];
+    for (const e of events) {
+      const type = plain(e.Meeting_Update_Tracker);
+      if (!MEETING_TYPES.includes(type)) continue;
+      meetings.push({
+        id: String(e.id),
+        type,
+        title: plain(e.Event_Title),
+        start: e.Start_DateTime || null,
+        end: e.End_DateTime || null,
+        spocs: (Array.isArray(e.SPOC) ? e.SPOC : e.SPOC ? [e.SPOC] : []).map(plain).filter(Boolean),
+        venue: plain(e.Venue),
+        agenda: plain(e.Agenda),
+        actionItems: plain(e.Action_Items),
+        mom: plain(e.Document_MoM),
+        owner: plain(e.Owner),
+      });
+    }
+    meetings.sort((a, b) => String(b.start || "").localeCompare(String(a.start || "")));
+    res.json({ types: MEETING_TYPES, meetings, generatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error("[meetings]", err.message);
+    res.status(500).json({ error: `Couldn't load meetings: ${err.message}` });
   }
 });
 
