@@ -6,6 +6,7 @@ import DonorCallsModal from "./DonorCallsModal.jsx";
 import ClearFiltersBar from "./ClearFiltersBar.jsx";
 import { isApprovedOpenPipelineRow, filterRows } from "../lib/donorRows.js";
 import { moneyCr } from "../lib/format.js";
+import { useDonorPhones } from "../lib/useDonorExtras.js";
 
 // `onDonorsClick` (optional) makes just the donor-count line open a
 // drilldown, independent of the card's own onClick (which toggles this
@@ -309,6 +310,9 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
   const [callsNote, setCallsNote] = useState(null);
   const [modalCallsDonor, setModalCallsDonor] = useState(null); // donor whose calls popup is open
 
+  // Donor mobile numbers (Bigin company record + its contacts), keyed by company id — for the Mobile Number column.
+  const { phonesById, phonesNote } = useDonorPhones();
+
   // Multi-select: null means nothing picked (FY side = "every year
   // combined", Donor Type side = "every type"). Clicking a card toggles
   // it in/out of the array; clicking the last remaining one resets back
@@ -445,9 +449,10 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
       remarks.sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")));
       const calls = d.accountIds.flatMap((id) => callsById[id] || []);
       calls.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-      return { ...d, remarks, calls, fullHistory: fullByAccount[d.account] || d };
+      const phones = [...new Set(d.accountIds.flatMap((id) => phonesById[id] || []))];
+      return { ...d, remarks, calls, phones, fullHistory: fullByAccount[d.account] || d };
     });
-  }, [data, selectedFYs, remarksById, callsById]);
+  }, [data, selectedFYs, remarksById, callsById, phonesById]);
 
   if (loading && !data) {
     return (
@@ -690,6 +695,7 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
         onFiltersActiveChange={setTableFiltersActive}
         remarksNote={remarksNote}
         callsNote={callsNote}
+        phonesNote={phonesNote}
       />
       </>
       )}

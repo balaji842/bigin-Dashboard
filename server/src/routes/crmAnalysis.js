@@ -35,6 +35,7 @@ import {
   donorFieldOf,
 } from "../lib/dealHelpers.js";
 import { getNotes, invalidateNotesCache } from "../lib/notesCache.js";
+import { getContactToAccount } from "../lib/contactsCache.js";
 import { getEvents } from "../lib/eventsCache.js";
 import { getCalls, invalidateCallsCache } from "../lib/callsCache.js";
 import { getPhones, invalidatePhonesCache } from "../lib/phonesCache.js";
@@ -1279,8 +1280,19 @@ router.get("/crm-analysis/donor-remarks", async (_req, res) => {
       accountIds.add(accId);
       if (d.id != null) dealToAccount.set(String(d.id), accId);
     }
+    // A note can also sit on a CONTACT: map contact id -> company id as well
+    // (ids are unique across modules, so one map serves deals and contacts).
+    const contactIds = new Set();
+    try {
+      const contactToAccount = await getContactToAccount();
+      for (const [cid, accId] of contactToAccount) {
+        if (accountIds.has(accId)) { dealToAccount.set(cid, accId); contactIds.add(cid); }
+      }
+    } catch (e) {
+      console.warn("[donor-remarks] contacts unavailable, contact notes skipped:", e.message);
+    }
     const notes = await getNotes();
-    res.json({ remarks: buildDonorRemarks(notes, accountIds, dealToAccount), generatedAt: new Date().toISOString() });
+    res.json({ remarks: buildDonorRemarks(notes, accountIds, dealToAccount, contactIds), generatedAt: new Date().toISOString() });
   } catch (err) {
     const code = err?.body?.code || "";
     const scopeProblem = err?.status === 401 || err?.status === 403 || /SCOPE|AUTHORIZ|PERMISSION/i.test(code);

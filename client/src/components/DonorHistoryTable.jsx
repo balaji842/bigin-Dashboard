@@ -211,7 +211,25 @@ const cellMatches = (value, selected) => selected == null || selected.includes(v
 
 // What the search box looks at for one donor row.
 const searchHay = (d) =>
-  `${d.account} ${d.donorType || ""} ${d.kam || ""} ${d.spoc || ""} ${d.donor || ""} ${d.platform || ""} ${remarksSearchText(d)}`.toLowerCase();
+  `${d.account} ${d.donorType || ""} ${d.kam || ""} ${d.spoc || ""} ${d.donor || ""} ${d.platform || ""} ${(d.phones || []).join(" ")} ${remarksSearchText(d)}`.toLowerCase();
+
+// Mobile Number cell: up to two numbers (from the Bigin company record and its contacts),
+// "+N more" when there are others; hover for all of them.
+function PhonesCell({ numbers }) {
+  if (!numbers || numbers.length === 0) return <span className="text-slate-300">—</span>;
+  const shown = numbers.slice(0, 2);
+  const more = numbers.length - shown.length;
+  return (
+    <span className="inline-flex flex-col items-center leading-snug" title={numbers.join(", ")}>
+      {shown.map((n) => (
+        <span key={n} className="whitespace-nowrap text-slate-700">
+          {n}
+        </span>
+      ))}
+      {more > 0 && <span className="text-[10px] font-semibold text-slate-400">+{more} more</span>}
+    </span>
+  );
+}
 
 const POPUP_DONORS = 15; // how many names the Donor popup lists
 
@@ -286,7 +304,7 @@ const EMPTY_FILTERS = { donorType: null, kam: null, spoc: null, platform: null, 
 // title when the Remarks / Calls couldn't be loaded from Bigin.
 // `onSelectCalls(donor)` opens the popup with that donor's calls (each
 // donor row carries its `calls`, newest first).
-const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSelectDonor, onSelectCalls, onFiltersActiveChange, remarksNote, callsNote, scopeLabel }, ref) {
+const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSelectDonor, onSelectCalls, onFiltersActiveChange, remarksNote, callsNote, phonesNote, scopeLabel }, ref) {
   const [search, setSearch] = useState("");
   // Multi-select per column — null means "everything" for that column.
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -294,10 +312,12 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
   const [sortDir, setSortDir] = useState(null); // "asc" | "desc" | null
   // Donor column: true = only donors whose Bigin "Donor" field is filled in.
   const [donorOnly, setDonorOnly] = useState(false);
+  // Mobile Number column: true = only donors that have a mobile number in Bigin.
+  const [phoneOnly, setPhoneOnly] = useState(false);
   const [page, setPage] = useState(0);
 
   const hasActiveFilters =
-    search.trim() !== "" || Object.values(filters).some((v) => v != null) || sortColumn != null || donorOnly;
+    search.trim() !== "" || Object.values(filters).some((v) => v != null) || sortColumn != null || donorOnly || phoneOnly;
 
   useEffect(() => {
     onFiltersActiveChange?.(hasActiveFilters);
@@ -308,6 +328,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
       setSearch("");
       setFilters(EMPTY_FILTERS);
       setDonorOnly(false);
+      setPhoneOnly(false);
       setSortColumn(null);
       setSortDir(null);
       setPage(0);
@@ -319,7 +340,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
   // columns' filters (see lib/facetOptions.js).
   const facets = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const keep = (d) => (!q || searchHay(d).includes(q)) && (!donorOnly || (d.donor && d.donor !== "—"));
+    const keep = (d) => (!q || searchHay(d).includes(q)) && (!donorOnly || (d.donor && d.donor !== "—")) && (!phoneOnly || (d.phones || []).length > 0);
     return facetOptions({
       rows: donors,
       fieldOf: { donorType: "donorType", kam: "kam", spoc: "spoc", platform: "platform", category: "category" },
@@ -328,7 +349,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
       optionsFor: cellOptions,
       keep,
     });
-  }, [donors, filters, search, donorOnly]);
+  }, [donors, filters, search, donorOnly, phoneOnly]);
   const { donorType: donorTypeOptions, kam: kamOptions, spoc: spocOptions, platform: platformOptions, category: categoryOptions } = facets;
   const optionsByField = { donorType: donorTypeOptions, kam: kamOptions, spoc: spocOptions, platform: platformOptions, category: categoryOptions };
   const { toggleOption, selectAll, clearAll } = makeFilterHandlers(setFilters, setPage, optionsByField);
@@ -360,6 +381,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
     );
     // "Is not empty" on the Donor column: drop donors with no Donor value ("—").
     if (donorOnly) out = out.filter((d) => d.donor && d.donor !== "—");
+    if (phoneOnly) out = out.filter((d) => (d.phones || []).length > 0);
     if (sortColumn && sortDir) {
       out = [...out].sort((a, b) => {
         if (sortColumn === "totalAmount") {
@@ -370,7 +392,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
       });
     }
     return out;
-  }, [donors, search, filters, sortColumn, sortDir, donorOnly]);
+  }, [donors, search, filters, sortColumn, sortDir, donorOnly, phoneOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -396,8 +418,8 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
   const handleExport = () => {
     downloadCsv(
       "donor-history.csv",
-      ["S.No", "Donor Name", "Total Amount", "Category", "Donor Type", "Platform", "KAM", "SPOC", "Donor", "Remarks", "Calls"],
-      filtered.map((d, i) => [i + 1, d.account, d.totalAmount, d.category || "", d.donorType, d.platform, d.kam, d.spoc, d.donor === "—" ? "" : d.donor, remarksForExport(d), (d.calls || []).length])
+      ["S.No", "Donor Name", "Total Amount", "Category", "Mobile Number", "Donor Type", "Platform", "KAM", "SPOC", "Donor", "Remarks", "Calls"],
+      filtered.map((d, i) => [i + 1, d.account, d.totalAmount, d.category || "", (d.phones || []).join(", "), d.donorType, d.platform, d.kam, d.spoc, d.donor === "—" ? "" : d.donor, remarksForExport(d), (d.calls || []).length])
     );
   };
 
@@ -411,6 +433,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
           </p>
           {remarksNote && <p className="text-xs text-amber-600 mt-1">{remarksNote}</p>}
           {callsNote && <p className="text-xs text-amber-600 mt-1">{callsNote}</p>}
+          {phonesNote && <p className="text-xs text-amber-600 mt-1">{phonesNote}</p>}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <ExportButton onClick={handleExport} disabled={filtered.length === 0} />
@@ -427,7 +450,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[1380px]">
+        <table className="w-full text-sm min-w-[1500px]">
           <thead>
             <tr className="bg-navy-900 text-white text-left text-xs uppercase tracking-wide">
               <th
@@ -467,6 +490,18 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                     onClearAll={clearAll("category")}
                   />
                 </span>
+              </th>
+              <th className="px-5 py-3 font-semibold text-center">
+                <NotEmptyHeader
+                  label="Mobile Number"
+                  active={phoneOnly}
+                  onClick={() => {
+                    setPhoneOnly((v) => !v);
+                    setPage(0);
+                  }}
+                  onTitle="Showing only donors with a mobile number — click to show everyone"
+                  offTitle="Show only donors with a mobile number (hide blanks)"
+                />
               </th>
               <th className="px-5 py-3 font-semibold">
                 <HeaderFilterMenu
@@ -558,6 +593,9 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                 <td className="px-5 py-3">
                   <CategoryBadge value={d.category} />
                 </td>
+                <td className="px-5 py-3 text-center">
+                  <PhonesCell numbers={d.phones} />
+                </td>
                 <td className="px-5 py-3">
                   <DonorTypeBadge donorType={d.donorType} />
                 </td>
@@ -588,7 +626,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
             ))}
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-5 py-8 text-center text-slate-400 text-sm">
+                <td colSpan={12} className="px-5 py-8 text-center text-slate-400 text-sm">
                   No donors match your search.
                 </td>
               </tr>

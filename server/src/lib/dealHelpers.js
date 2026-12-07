@@ -407,17 +407,27 @@ export function buildOverallComparison(closedDonors) {
 // ignored. Returns { [accountId]: [{ title, content, createdTime, author }] },
 // newest first.
 // ---------------------------------------------------------------------
-export function buildDonorRemarks(notes, accountIds, dealToAccount) {
+export function buildDonorRemarks(notes, accountIds, dealToAccount, contactIds) {
   const wanted = accountIds instanceof Set ? accountIds : new Set(accountIds);
   const out = {};
   for (const n of notes || []) {
     let id = n?.Parent_Id?.id != null ? String(n.Parent_Id.id) : null;
-    // A note written on a pipeline record (deal) belongs to that deal's company.
-    if (id && !wanted.has(id) && dealToAccount?.has(id)) id = dealToAccount.get(id);
+    // A note on a pipeline record (deal) or a contact belongs to that record's company.
+    // Every note is tagged with where it was written: "(Company)",
+    // "(Contacts)" or "(Pipeline)".
+    let source = "Company";
+    if (id && !wanted.has(id) && dealToAccount?.has(id)) {
+      source = contactIds?.has(id) ? "Contacts" : "Pipeline";
+      id = dealToAccount.get(id);
+    }
     if (!id || !wanted.has(id)) continue;
-    const title = String(n.Note_Title || "").trim();
-    const content = String(n.Note_Content || "").trim();
+    let title = String(n.Note_Title || "").trim();
+    let content = String(n.Note_Content || "").trim();
     if (!title && !content) continue; // an empty note says nothing
+    if (source) {
+      if (content) content = `${content} (${source})`;
+      else title = `${title} (${source})`;
+    }
     (out[id] ||= []).push({
       title,
       content,
