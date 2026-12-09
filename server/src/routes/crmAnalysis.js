@@ -1311,8 +1311,8 @@ router.get("/crm-analysis/donor-remarks", async (_req, res) => {
 //
 // The Meetings page: Bigin Events (Activities -> Events) that carry a
 // "Meeting Update Tracker" of Collector Meetings, Department Meetings, Donor
-// Meetings or School Visits — the same four views Bigin shows. Newest first.
-const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits"];
+// Meetings, School Visits or Grants — the same five views Bigin shows. Newest first.
+const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits", "Grants"];
 const plain = (v) => {
   if (v == null) return "";
   if (Array.isArray(v)) return v.map(plain).filter(Boolean).join(", ");

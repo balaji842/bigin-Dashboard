@@ -11,6 +11,7 @@ const TAB_STYLE = {
   "Department Meetings": "from-violet-600 to-purple-600",
   "Donor Meetings": "from-emerald-600 to-teal-600",
   "School Visits": "from-amber-500 to-orange-500",
+  "Grants": "from-rose-500 to-pink-600",
 };
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -295,8 +296,8 @@ export default function MeetingsModule() {
   return (
     <div className="space-y-5">
       {/* The four Bigin views as tabs (left) and the date range (right), on one row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+      <div className="flex flex-wrap xl:flex-nowrap gap-2 min-w-0">
         {types.map((t) => {
           const active = t === tab;
           return (
@@ -304,7 +305,7 @@ export default function MeetingsModule() {
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`flex items-center gap-2.5 rounded-xl px-5 py-3 text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-all ${
                 active
                   ? `bg-gradient-to-r ${TAB_STYLE[t] || "from-indigo-600 to-purple-600"} text-white shadow-md`
                   : "bg-white border border-slate-200 text-navy-900 hover:border-slate-300"
@@ -318,7 +319,9 @@ export default function MeetingsModule() {
           );
         })}
       </div>
-        <DateRangePicker range={range} label={rangeLabel} presets={presets} onChange={setRange} />
+        <div className="shrink-0">
+          <DateRangePicker range={range} label={rangeLabel} presets={presets} onChange={setRange} />
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">

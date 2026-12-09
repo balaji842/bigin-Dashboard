@@ -11,7 +11,7 @@ import { RemarksCell, CallsCell, remarksForExport } from "./DonorExtras.jsx";
 import { useDonorExtras } from "../lib/useDonorExtras.js";
 import { useStageHistory } from "../lib/useStageHistory.js";
 import { daysBetween, fmtDate, stageSinceOf } from "../lib/stageDates.js";
-import { CreatedCell } from "./StageDates.jsx";
+import { StageCell } from "./StageDates.jsx";
 
 const DEFAULT_FILTERS = { platform: null, kam: null, spoc: null, type: null, donorType: null, category: null, stageName: null };
 
@@ -334,7 +334,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
         </div>
         <div className="overflow-y-auto flex-1">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 1220 + (hasCategory ? 80 : 0) + (hasCreated ? 150 : 0) + (hasStages ? 210 : 0) + ckW }}>
+            <table className="w-full text-sm" style={{ minWidth: 1220 + (hasCategory ? 80 : 0) + (hasStages ? 210 : 0) + ckW }}>
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100 sticky top-0 bg-white">
                 {selectable && (
@@ -374,16 +374,6 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     onSort={setSortFor("amount")}
                   />
                 </th>
-                {hasCreated && (
-                  <th className="px-4 py-2 font-semibold">
-                    <ColumnSortMenu
-                      variant="light"
-                      label="Created"
-                      sortDir={sortColumn === "created" ? sortDir : null}
-                      onSort={setSortFor("created")}
-                    />
-                  </th>
-                )}
                 {hasStages && (
                   <th className="px-4 py-2 font-semibold">
                     <HeaderFilterMenu
@@ -540,14 +530,9 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     {d.account}
                   </td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">{fullMoney(d.amount)}</td>
-                  {hasCreated && (
-                    <td className="px-4 py-2 whitespace-nowrap align-middle">
-                      <CreatedCell deal={d} history={historyOf(d)} loading={stage.status === "loading"} />
-                    </td>
-                  )}
                   {hasStages && (
                     <td className="px-4 py-2 whitespace-nowrap">
-                      {d.stage ? `${d.stage}${daysInStage(d) != null ? ` - ${daysInStage(d)} ${daysInStage(d) === 1 ? "day" : "days"}` : ""}` : "—"}
+                      <StageCell deal={d} days={daysInStage(d)} history={historyOf(d)} loading={stage.status === "loading"} />
                     </td>
                   )}
                   {(() => {
@@ -589,7 +574,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={10 + (hasCategory ? 1 : 0) + (hasCreated ? 1 : 0) + (hasStages ? 1 : 0) + (selectable ? 1 : 0)} className="px-4 py-6 text-center text-slate-400 text-xs">
+                  <td colSpan={10 + (hasCategory ? 1 : 0) + (hasStages ? 1 : 0) + (selectable ? 1 : 0)} className="px-4 py-6 text-center text-slate-400 text-xs">
                     No donors found for this selection.
                   </td>
                 </tr>

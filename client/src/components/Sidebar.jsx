@@ -1,4 +1,4 @@
-import { IconChartBars, IconDot, IconX, IconRefresh, IconTarget, IconWallet, IconTrendingUp, IconCalendar, IconCheckCircle } from "./icons.jsx";
+import { IconMenu, IconChartBars, IconDot, IconX, IconRefresh, IconTarget, IconWallet, IconTrendingUp, IconCalendar, IconCheckCircle } from "./icons.jsx";
 const NAV_ITEMS = [
   //{ id: "bigin-overview", label: "Bigin Overview", ready: true },
   { id: "crm-overview", label: "Overview", ready: true, icon: IconTarget },
@@ -52,7 +52,7 @@ function IconNews(props) {
     </svg>
   );
 }
-export default function Sidebar({ lastUpdated, onRefresh, loading, open, onClose, activePage, onNavigate }) {
+export default function Sidebar({ lastUpdated, onRefresh, loading, open, onClose, activePage, onNavigate, collapsed, onCollapse }) {
   return (
     <>
       {open && (
@@ -63,18 +63,26 @@ export default function Sidebar({ lastUpdated, onRefresh, loading, open, onClose
         className={`fixed md:sticky inset-y-0 left-0 md:top-0 z-40 w-64 shrink-0 text-white flex flex-col h-screen overflow-y-auto
           bg-gradient-to-b from-indigo-950 via-[#241a52] to-violet-900
           transform transition-transform duration-200
-          ${open ? "translate-x-0" : "-translate-x-full"} md:translate-x-0`}
+          ${open ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 ${collapsed ? "md:hidden" : ""}`}
       >
-        <div className="px-6 py-6 border-b border-white/10 flex items-center gap-2.5">
+        <div className="px-4 py-6 border-b border-white/10 flex items-center gap-2">
           <span className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm shadow-black/20 overflow-hidden">
             <img src="/logo-mbyom.png" alt="mByom logo" className="w-full h-full object-cover" />
           </span>
           <div className="min-w-0">
-            <p className="font-display font-bold text-lg tracking-tight leading-none">
+            <p className="font-display font-bold text-[17px] tracking-tight leading-none whitespace-nowrap">
               CRM<span className="text-pink-400">.</span>Analysis
             </p>
-            <p className="text-xs text-white/40 mt-1">NSNOP · Live CRM data</p>
+            <p className="text-[10.5px] text-white/40 mt-1 whitespace-nowrap">NSNOP · Live CRM data</p>
           </div>
+          <button
+            onClick={onCollapse}
+            className="ml-auto hidden md:block shrink-0 text-white/60 hover:text-white hover:bg-white/10 rounded-lg p-1 transition-colors"
+            aria-label="Hide sidebar"
+            title="Hide sidebar"
+          >
+            <IconMenu className="w-[18px] h-[18px]" />
+          </button>
           <button
             onClick={onClose}
             className="ml-auto md:hidden text-white/50 hover:text-white p-1"

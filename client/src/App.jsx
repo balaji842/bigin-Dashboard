@@ -67,6 +67,14 @@ export default function App() {
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(() => new Date().toLocaleTimeString());
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // desktop: the sidebar can be hidden with the three-line button (remembered)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem("sidebarCollapsed") === "1"; } catch { return false; }
+  });
+  const setCollapsedSaved = (v) => {
+    setCollapsed(v);
+    try { localStorage.setItem("sidebarCollapsed", v ? "1" : "0"); } catch { /* not important */ }
+  };
   const [activePage, setActivePage] = useState("crm-overview");
   const [unlocked, setUnlocked] = useState(isUnlocked());
 
@@ -94,6 +102,8 @@ export default function App() {
         loading={loading}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onCollapse={() => setCollapsedSaved(true)}
         activePage={activePage}
         onNavigate={(page) => {
           setActivePage(page);
@@ -102,9 +112,9 @@ export default function App() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white">
+        <div className={`${collapsed ? "" : "md:hidden"} flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white`}>
           <button
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setCollapsedSaved(false) : setSidebarOpen(true))}
             className="text-navy-900 p-1.5 -ml-1.5"
             aria-label="Open menu"
           >

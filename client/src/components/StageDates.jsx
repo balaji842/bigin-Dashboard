@@ -179,3 +179,67 @@ export function CreatedCell({ deal, history, loading }) {
     </>
   );
 }
+
+/**
+ * Stages cell: "Budget discussion - 16 days" with the "- N days" in red. For a deal that
+ * can be looked up (it has a dealId and a created date), hovering the text opens the
+ * Creation Timeline (this replaces the old Created column).
+ *   days    = days spent in the current stage (null while the history loads / isn't available)
+ *   history = { entries: [{ stage, at }], error } for this deal, once loaded
+ */
+export function StageCell({ deal, days, history, loading }) {
+  const card = useHoverCard();
+  if (!deal.stage) return <span className="text-slate-300">—</span>;
+
+  const text = (
+    <>
+      {deal.stage}
+      {days != null && (
+        <>
+          {" - "}
+          <span className="font-medium text-red-500">
+            {days} {days === 1 ? "day" : "days"}
+          </span>
+        </>
+      )}
+    </>
+  );
+  if (!deal.dealId || !deal.createdTime) return <span>{text}</span>;
+
+  const ready = history && !history.error && Array.isArray(history.entries);
+  const status = ready ? "ready" : history?.error ? "error" : loading ? "loading" : "none";
+  const entries = ready ? history.entries : [];
+  const currentIndex = ready ? entries.map((e) => normStage(e.stage)).lastIndexOf(normStage(deal.stage)) : -1;
+
+  return (
+    <>
+      <button
+        ref={card.trigger}
+        type="button"
+        onMouseEnter={card.open}
+        onMouseLeave={card.close}
+        onFocus={card.open}
+        onBlur={card.close}
+        onClick={card.toggle}
+        aria-haspopup="true"
+        aria-expanded={!!card.anchor}
+        title="Hover to see the Creation Timeline"
+        className="-mx-1 cursor-help whitespace-nowrap rounded px-1 text-left hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+      >
+        {text}
+      </button>
+      {card.anchor && (
+        <TimelineCard
+          deal={deal}
+          status={status}
+          entries={entries}
+          currentIndex={currentIndex}
+          reason={history?.error}
+          anchor={card.anchor}
+          onEnter={card.open}
+          onLeave={card.close}
+        />
+      )}
+    </>
+  );
+}
