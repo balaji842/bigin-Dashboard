@@ -35,6 +35,8 @@ import {
   donorFieldOf,
 } from "../lib/dealHelpers.js";
 import { getNotes, invalidateNotesCache } from "../lib/notesCache.js";
+import { buildFollowUps } from "../lib/followUps.js";
+import { getCompanyActivity } from "../lib/companyActivity.js";
 import { getContactToAccount } from "../lib/contactsCache.js";
 import { getEvents } from "../lib/eventsCache.js";
 import { getCalls, invalidateCallsCache } from "../lib/callsCache.js";
@@ -645,13 +647,13 @@ function parseTargetTypes(raw) {
 
 // One fiscal year, month by month, for the chosen type(s): what was converted next to the
 // targets set for the month. It follows the Bigin "Monthwise Cash / Kind Target" reports
-// exactly, so the numbers agree with them:
+// except for the month (see below):
 //   - the deals: Fiscal year is the one asked for, Type is Cash / Kind, Sub-Pipeline is
 //     Closed Leads, Stage isn't On Hold or Lost (On Hold (SE), Lost Lead, Lost 2026-2027),
 //     Category of Donation is NSNOP (the dashboard's deals already are);
-//   - the month: each deal's EXPECTED CONVERSION MONTH — not its Closing Date. A deal closed
-//     on 30 October whose Expected Conversion Month is November counts in November, just as
-//     in the Bigin report. A deal with no Expected Conversion Month isn't in any month.
+//   - the month: each deal's ACTUAL CONVERSION MONTH — the month of its Closing Date — not
+//     its Expected Conversion Month. A deal closed on 30 October counts in October even if
+//     its Expected Conversion Month said November. A deal with no Closing Date isn't in any month.
 // It ignores the page's own filters, because a target is for the whole programme.
 //   With both Cash and Kind chosen, `achieved` and `target` are the two added together
 //   and `donors` counts each donor once, even one who gave both. `byType` always has
@@ -666,7 +668,7 @@ async function monthTargetPayload(fy, types) {
   };
   const inFy = closed.filter((d) => pick(d, "Fiscal_year", "") === fy && counts(d));
   const ofType = (t) => inFy.filter((d) => pick(d, "Type", "") === t);
-  const summaryOf = (list) => monthWiseFromPicklist(list, "Expected_Conversion_Month");
+  const summaryOf = (list) => monthWiseSummary(list, "Closing_Date");
   const perType = Object.fromEntries(types.map((t) => [t, { summary: summaryOf(ofType(t)), targets: getMonthTargets(fy, t) }]));
   const combined = types.length > 1 ? summaryOf(inFy.filter((d) => types.includes(pick(d, "Type", "")))) : null;
 
@@ -1307,6 +1309,16 @@ router.get("/crm-analysis/donor-remarks", async (_req, res) => {
   }
 });
 
+// GET /api/crm-analysis/follow-ups — notes titled "Followup - dd/mm/yyyy" (Company, Contact or Pipeline).
+router.get("/crm-analysis/follow-ups", async (_req, res) => {
+  try {
+    res.json({ followUps: await buildFollowUps(), generatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error("[follow-ups]", err.message);
+    res.status(500).json({ error: `Couldn't load follow ups: ${err.message}` });
+  }
+});
+
 // GET /api/crm-analysis/meetings
 //
 // The Meetings page: Bigin Events (Activities -> Events) that carry a
@@ -1345,6 +1357,20 @@ router.get("/crm-analysis/meetings", async (req, res) => {
   } catch (err) {
     console.error("[meetings]", err.message);
     res.status(500).json({ error: `Couldn't load meetings: ${err.message}` });
+  }
+});
+
+// GET /api/crm-analysis/company-activity?ids=<accountId>,<accountId>
+// Everything that happened on a company (field changes such as SPOC old -> new, creation,
+// related records, notes), newest first — shown when hovering a donor's name.
+router.get("/crm-analysis/company-activity", async (req, res) => {
+  const ids = String(req.query.ids || "").split(",").map((s) => s.trim()).filter((s) => /^\d+$/.test(s));
+  if (!ids.length) return res.status(400).json({ error: "ids is required" });
+  try {
+    res.json(await getCompanyActivity(ids));
+  } catch (err) {
+    console.error("[company-activity]", err.message);
+    res.status(500).json({ error: `Couldn't load the company activity: ${err.message}` });
   }
 });
 

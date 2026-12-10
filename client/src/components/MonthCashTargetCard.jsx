@@ -12,8 +12,8 @@ import { moneyCr } from "../lib/format.js";
 //     ticked the targets and the achieved amounts are added up, and each bar is split
 //     into its Cash part (pink) and its Kind part (indigo).
 //   - Achieved (the coloured bar): what was converted that month — Closed Leads deals of
-//     Type Cash / Kind (not On Hold / Lost), put in the month of their Expected Conversion
-//     Month, exactly like the Bigin report. It is for the whole programme: the filters on
+//     Type Cash / Kind (not On Hold / Lost), put in the month they were actually converted
+//     (their Closing Date), not their Expected Conversion Month. It is for the whole programme: the filters on
 //     the page don't change it, because a target isn't per KAM / platform.
 //   - Target (navy marker + label): set by YOU — double-click a month (or press Enter on
 //     it). With one type ticked you type its target in crores; with both ticked there is
@@ -579,7 +579,7 @@ export default function MonthCashTargetCard({ fy }) {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-400">
-              {/* <span></span> */}
+              <span>Double-click a month to set its target · hover for details · {both ? "cash + kind" : `${lower} only`}, all donors · months follow each deal's Expected Conversion Month, as in the Bigin report</span>
               {(hiddenCount > 0 || showAll) && upcomingExists && (
                 <button type="button" onClick={() => setShowAll((v) => !v)} className="font-semibold text-indigo-600 hover:underline">
                   {showAll ? "Show current & upcoming months" : `Show all months (${hiddenCount} earlier)`}

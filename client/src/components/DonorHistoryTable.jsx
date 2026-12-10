@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "r
 import { moneyForDonorType } from "../lib/format.js";
 import { downloadCsv } from "../lib/csvExport.js";
 import ExportButton from "./ExportButton.jsx";
+import CompanyActivityName from "./CompanyActivityName.jsx";
 import HeaderFilterMenu, { makeFilterHandlers } from "./HeaderFilterMenu.jsx";
 import { facetOptions } from "../lib/facetOptions.js";
 import ColumnSortMenu from "./ColumnSortMenu.jsx";
@@ -579,13 +580,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                   }}
                   className={`px-5 py-3 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSelectDonor(d)}
-                    className="font-medium text-navy-900 hover:text-pink-600 hover:underline text-left"
-                  >
-                    {d.account}
-                  </button>
+                  <CompanyActivityName donor={d} onClick={() => onSelectDonor(d)} />
                 </td>
                 <td className="px-5 py-3 text-right font-bold text-navy-900 whitespace-nowrap">
                   {moneyForDonorType(d.totalAmount, d.donorType)}

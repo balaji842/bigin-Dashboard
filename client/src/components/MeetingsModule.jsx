@@ -12,7 +12,9 @@ const TAB_STYLE = {
   "Donor Meetings": "from-emerald-600 to-teal-600",
   "School Visits": "from-amber-500 to-orange-500",
   "Grants": "from-rose-500 to-pink-600",
+  "Follow ups": "from-cyan-500 to-sky-600",
 };
+const FOLLOW = "Follow ups";
 
 const pad = (n) => String(n).padStart(2, "0");
 function fmtDateTime(iso) {
@@ -88,11 +90,11 @@ function DateRangePicker({ range, label, presets, onChange }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-navy-900 shadow-sm hover:border-slate-300"
+        className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-navy-900 shadow-sm hover:border-slate-300"
       >
-        <IconCalendar className="w-5 h-5 text-slate-600" />
+        <IconCalendar className="w-4 h-4 text-slate-600" />
         <span className="font-medium">{label}</span>
-        <IconChevron className="w-4 h-4 text-slate-500" />
+        <IconChevron className="w-3.5 h-3.5 text-slate-500" />
       </button>
       {open && (
         <div className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
@@ -205,6 +207,7 @@ export default function MeetingsModule() {
   const [status, setStatus] = useState("All");
   const [spoc, setSpoc] = useState("All");
   const [refreshing, setRefreshing] = useState(false);
+  const [follow, setFollow] = useState({ list: [], error: null });
   // "All time" by default, so upcoming meetings show too; the meeting's start date is what the range is applied to.
   const [range, setRange] = useState({ key: "all" });
 
@@ -224,8 +227,19 @@ export default function MeetingsModule() {
     const t = setInterval(() => !document.hidden && load(), 30000);
     return () => clearInterval(t);
   }, []);
+  // Follow ups come from Bigin notes titled "Followup - dd/mm/yyyy"; checked every 15 s.
+  const loadFollow = () =>
+    fetch("/api/crm-analysis/follow-ups")
+      .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))))
+      .then((j) => setFollow({ list: j.followUps || [], error: null }))
+      .catch((e) => setFollow((f) => ({ ...f, error: e.message })));
+  useEffect(() => {
+    loadFollow();
+    const t = setInterval(() => !document.hidden && loadFollow(), 15000);
+    return () => clearInterval(t);
+  }, []);
 
-  const types = data?.types || Object.keys(TAB_STYLE);
+  const types = [...(data?.types || Object.keys(TAB_STYLE)).filter((t) => t !== FOLLOW), FOLLOW];
   const bounds = useMemo(() => boundsOf(range), [range]);
   const inRange = useMemo(() => (data?.meetings || []).filter((m) => inBounds(m, bounds)), [data, bounds]);
   const today = keyOf(new Date());
@@ -241,8 +255,9 @@ export default function MeetingsModule() {
     const out = {};
     for (const t of types) out[t] = 0;
     for (const m of inRange) out[m.type] = (out[m.type] || 0) + 1;
+    out[FOLLOW] = follow.list.filter((f) => !bounds || (f.followDate >= bounds.from && f.followDate <= bounds.to)).length;
     return out;
-  }, [inRange, types]);
+  }, [inRange, types, follow, bounds]);
 
   const inTab = useMemo(() => inRange.filter((m) => m.type === tab), [inRange, tab]);
   const spocOptions = useMemo(() => [...new Set(inTab.flatMap((m) => m.spocs))].sort(), [inTab]);
@@ -296,8 +311,7 @@ export default function MeetingsModule() {
   return (
     <div className="space-y-5">
       {/* The four Bigin views as tabs (left) and the date range (right), on one row */}
-      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
-      <div className="flex flex-wrap xl:flex-nowrap gap-2 min-w-0">
+      <div className="flex flex-wrap items-center gap-1.5">
         {types.map((t) => {
           const active = t === tab;
           return (
@@ -305,25 +319,27 @@ export default function MeetingsModule() {
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] font-semibold whitespace-nowrap transition-all ${
                 active
                   ? `bg-gradient-to-r ${TAB_STYLE[t] || "from-indigo-600 to-purple-600"} text-white shadow-md`
                   : "bg-white border border-slate-200 text-navy-900 hover:border-slate-300"
               }`}
             >
               {t}
-              <span className={`rounded-full px-2 py-0.5 text-xs ${active ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"}`}>
+              <span className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${active ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"}`}>
                 {counts[t] || 0}
               </span>
             </button>
           );
         })}
-      </div>
         <div className="shrink-0">
           <DateRangePicker range={range} label={rangeLabel} presets={presets} onChange={setRange} />
         </div>
       </div>
 
+      {tab === FOLLOW ? (
+        <FollowUpsCard list={follow.list} error={follow.error} bounds={bounds} rangeLabel={rangeLabel} onRefresh={loadFollow} />
+      ) : (
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-slate-100">
           <div>
@@ -429,6 +445,128 @@ export default function MeetingsModule() {
             </tbody>
           </table>
         </div>
+      </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Follow ups
+const fmtFollow = (key) => (key ? fmtDate(key) : "");
+function followStatus(f, today) {
+  if (f.completed) return "Completed";
+  const key = f.followDate;
+  if (key < today) return "Overdue";
+  if (key === today) return "Due today";
+  return "Upcoming";
+}
+const FOLLOW_BADGE = { Completed: "bg-emerald-50 text-emerald-700", Overdue: "bg-red-50 text-red-600", "Due today": "bg-amber-50 text-amber-700", Upcoming: "bg-sky-50 text-sky-700" };
+
+function FollowUpsCard({ list, error, bounds, rangeLabel, onRefresh }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("All");
+  const [spoc, setSpoc] = useState("All");
+  const [source, setSource] = useState("All");
+  const today = keyOf(new Date());
+  const inRangeList = useMemo(() => list.filter((f) => !bounds || (f.followDate >= bounds.from && f.followDate <= bounds.to)), [list, bounds]);
+  const spocs = useMemo(() => [...new Set(inRangeList.map((f) => f.spoc).filter(Boolean))].sort(), [inRangeList]);
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return inRangeList.filter((f) => {
+      if (status !== "All" && followStatus(f, today) !== status) return false;
+      if (spoc !== "All" && f.spoc !== spoc) return false;
+      if (source !== "All" && f.source !== source) return false;
+      if (q && !`${f.donor} ${f.remarks} ${f.spoc} ${f.by}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [inRangeList, search, status, spoc, source, today]);
+  const overdue = inRangeList.filter((f) => followStatus(f, today) === "Overdue").length;
+
+  const handleExport = () =>
+    downloadCsv(
+      "follow-ups.csv",
+      ["Donor", "Follow-up date", "Status", "Remarks", "SPOC", "Added in", "Added by", "Note created"],
+      rows.map((f) => [f.donor, fmtFollow(f.followDate), followStatus(f, today), (f.remarks || "").replace(/\s+/g, " "), f.spoc, f.source, f.by, fmtDateTime(f.createdTime)])
+    );
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-slate-100">
+        <div>
+          <p className="font-display font-bold text-navy-900 text-lg leading-tight">Follow ups</p>
+          <p className="text-xs text-slate-400">
+            {rows.length} of {inRangeList.length} follow ups · {overdue} overdue · {inRangeList.filter((f) => f.completed).length} completed · {rangeLabel} · from notes titled "Followup - dd/mm/yyyy"
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search donor, remarks, SPOC…" className="w-56 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-400" />
+          <select value={status} onChange={(e) => setStatus(e.target.value)} className="text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            <option value="All">All status</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Due today">Due today</option>
+            <option value="Upcoming">Upcoming</option>
+            <option value="Completed">Completed</option>
+          </select>
+          <select value={spoc} onChange={(e) => setSpoc(e.target.value)} className="text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            <option value="All">All SPOCs</option>
+            {spocs.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <select value={source} onChange={(e) => setSource(e.target.value)} className="text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            <option value="All">All modules</option>
+            <option value="Company">Company</option>
+            <option value="Contacts">Contacts</option>
+            <option value="Pipeline">Pipeline</option>
+          </select>
+          <ExportButton onClick={handleExport} disabled={rows.length === 0} />
+          <button type="button" onClick={onRefresh} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-navy-900 hover:border-slate-300">
+            Refresh
+          </button>
+        </div>
+      </div>
+      {error && <p className="px-5 py-2 text-xs text-red-500 bg-red-50">{error}</p>}
+      <div className="overflow-auto">
+        <table className="w-full text-sm min-w-[1000px] table-fixed">
+          <thead>
+            <tr className="bg-slate-50 text-slate-500 text-left text-xs uppercase tracking-wide">
+              <th className="px-5 py-3 font-semibold w-[70px]">S.No</th>
+              <th className="px-5 py-3 font-semibold w-[260px]">Donor</th>
+              <th className="px-5 py-3 font-semibold w-[150px]">Follow-up date</th>
+              <th className="px-5 py-3 font-semibold w-[120px]">Status</th>
+              <th className="px-5 py-3 font-semibold w-[360px]">Remarks</th>
+              <th className="px-5 py-3 font-semibold w-[140px]">SPOC</th>
+              <th className="px-5 py-3 font-semibold w-[120px]">Added in</th>
+              <th className="px-5 py-3 font-semibold w-[130px]">Added by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((f, i) => {
+              const st = followStatus(f, today);
+              return (
+                <tr key={f.id} className={`align-top ${i % 2 === 1 ? "bg-slate-50" : ""}`}>
+                  <td className="px-5 py-3 text-slate-400">{i + 1}</td>
+                  <td className="px-5 py-3"><ClampCell text={f.donor} bold /></td>
+                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{fmtFollow(f.followDate)}</td>
+                  <td className="px-5 py-3">
+                    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${FOLLOW_BADGE[st]}`}>{st}</span>
+                  </td>
+                  <td className="px-5 py-3"><ClampCell text={f.remarks} /></td>
+                  <td className="px-5 py-3">{dash(f.spoc)}</td>
+                  <td className="px-5 py-3 text-slate-600">{f.source}</td>
+                  <td className="px-5 py-3 text-slate-600">{dash(f.by)}</td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={8} className="px-5 py-10 text-center text-slate-400 text-sm">
+                  No follow ups found. Add a note titled "Followup-29/12/2026" in Bigin; add "-completed" to the title when done.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
