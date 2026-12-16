@@ -6,3 +6,6 @@ dist/
 
 server/data/spoc-history.json
 server/data/mail-log.jsonl
+
+server/data/spoc-history.json
+server/data/mail-log.jsonl
