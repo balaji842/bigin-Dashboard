@@ -280,13 +280,13 @@ export default function MeetingsModule() {
   const handleExport = () =>
     downloadCsv(
       `${tab.toLowerCase().replace(/\s+/g, "-")}.csv`,
-      ["Title", "Start", "End", "Status", "SPOC", "Venue", "Agenda", "Action Items", "Document/MoM"],
+      ["Title", "SPOC", "Start", "End", "Status", "Venue", "Agenda", "Action Items", "Document/MoM"],
       rows.map((m) => [
         m.title,
+        m.spocs.join(", "),
         fmtDateTime(m.start),
         fmtDateTime(m.end),
         statusOf(m),
-        m.spocs.join(", "),
         m.venue,
         (m.agenda || "").replace(/\s+/g, " "),
         (m.actionItems || "").replace(/\s+/g, " "),
@@ -384,11 +384,11 @@ export default function MeetingsModule() {
           <table className="w-full text-sm min-w-[1400px] table-fixed">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-left text-xs uppercase tracking-wide">
-                <th className="px-5 py-3 font-semibold w-[70px] sticky left-0 z-20 bg-slate-50">S.No</th>
+                <th className="px-5 py-3 font-semibold w-[70px] sticky left-0 z-20 bg-slate-50">SI.No</th>
                 <th className="px-5 py-3 font-semibold w-[300px] sticky left-[70px] z-20 bg-slate-50 shadow-[4px_0_6px_-4px_rgba(15,23,42,0.25)]">Title</th>
+                <th className="px-5 py-3 font-semibold w-[150px]">SPOC</th>
                 <th className="px-5 py-3 font-semibold w-[190px]">Date &amp; Time</th>
                 <th className="px-5 py-3 font-semibold w-[120px]">Status</th>
-                <th className="px-5 py-3 font-semibold w-[150px]">SPOC</th>
                 <th className="px-5 py-3 font-semibold w-[170px]">Venue</th>
                 <th className="px-5 py-3 font-semibold w-[340px]">Agenda</th>
                 <th className="px-5 py-3 font-semibold w-[340px]">Action Items</th>
@@ -402,19 +402,6 @@ export default function MeetingsModule() {
                   <tr key={m.id} className={`align-top ${i % 2 === 1 ? "bg-slate-50" : ""}`}>
                     <td className={`px-5 py-3 text-slate-400 sticky left-0 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                     <td className={`px-5 py-3 sticky left-[70px] z-10 shadow-[4px_0_6px_-4px_rgba(15,23,42,0.25)] ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}><ClampCell text={m.title} bold /></td>
-                    <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
-                      {fmtDateTime(m.start)}
-                      {m.end && <span className="block text-xs text-slate-400">to {fmtDateTime(m.end)}</span>}
-                    </td>
-                    <td className="px-5 py-3">
-                      <span
-                        className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
-                          st === "Upcoming" ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        {st}
-                      </span>
-                    </td>
                     <td className="px-5 py-3">
                       {m.spocs.length ? (
                         <div className="flex flex-wrap gap-1">
@@ -427,6 +414,19 @@ export default function MeetingsModule() {
                       ) : (
                         dash("")
                       )}
+                    </td>
+                    <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
+                      {fmtDateTime(m.start)}
+                      {m.end && <span className="block text-xs text-slate-400">to {fmtDateTime(m.end)}</span>}
+                    </td>
+                    <td className="px-5 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
+                          st === "Upcoming" ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {st}
+                      </span>
                     </td>
                     <td className="px-5 py-3"><ClampCell text={m.venue} /></td>
                     <td className="px-5 py-3"><ClampCell text={m.agenda} /></td>
@@ -485,8 +485,8 @@ function FollowUpsCard({ list, error, bounds, rangeLabel, onRefresh }) {
   const handleExport = () =>
     downloadCsv(
       "follow-ups.csv",
-      ["Donor", "Follow-up date", "Status", "Remarks", "SPOC", "Added in", "Added by", "Note created"],
-      rows.map((f) => [f.donor, fmtFollow(f.followDate), followStatus(f, today), (f.remarks || "").replace(/\s+/g, " "), f.spoc, f.source, f.by, fmtDateTime(f.createdTime)])
+      ["Donor", "SPOC", "Follow-up date", "Status", "Remarks", "Added in", "Added by", "Note created"],
+      rows.map((f) => [f.donor, f.spoc, fmtFollow(f.followDate), followStatus(f, today), (f.remarks || "").replace(/\s+/g, " "), f.source, f.by, fmtDateTime(f.createdTime)])
     );
 
   return (
@@ -530,12 +530,12 @@ function FollowUpsCard({ list, error, bounds, rangeLabel, onRefresh }) {
         <table className="w-full text-sm min-w-[1000px] table-fixed">
           <thead>
             <tr className="bg-slate-50 text-slate-500 text-left text-xs uppercase tracking-wide">
-              <th className="px-5 py-3 font-semibold w-[70px]">S.No</th>
+              <th className="px-5 py-3 font-semibold w-[70px]">SI.No</th>
               <th className="px-5 py-3 font-semibold w-[260px]">Donor</th>
+              <th className="px-5 py-3 font-semibold w-[140px]">SPOC</th>
               <th className="px-5 py-3 font-semibold w-[150px]">Follow-up date</th>
               <th className="px-5 py-3 font-semibold w-[120px]">Status</th>
               <th className="px-5 py-3 font-semibold w-[360px]">Remarks</th>
-              <th className="px-5 py-3 font-semibold w-[140px]">SPOC</th>
               <th className="px-5 py-3 font-semibold w-[120px]">Added in</th>
               <th className="px-5 py-3 font-semibold w-[130px]">Added by</th>
             </tr>
@@ -547,12 +547,12 @@ function FollowUpsCard({ list, error, bounds, rangeLabel, onRefresh }) {
                 <tr key={f.id} className={`align-top ${i % 2 === 1 ? "bg-slate-50" : ""}`}>
                   <td className="px-5 py-3 text-slate-400">{i + 1}</td>
                   <td className="px-5 py-3"><ClampCell text={f.donor} bold /></td>
+                  <td className="px-5 py-3">{dash(f.spoc)}</td>
                   <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{fmtFollow(f.followDate)}</td>
                   <td className="px-5 py-3">
                     <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${FOLLOW_BADGE[st]}`}>{st}</span>
                   </td>
                   <td className="px-5 py-3"><ClampCell text={f.remarks} /></td>
-                  <td className="px-5 py-3">{dash(f.spoc)}</td>
                   <td className="px-5 py-3 text-slate-600">{f.source}</td>
                   <td className="px-5 py-3 text-slate-600">{dash(f.by)}</td>
                 </tr>
@@ -570,4 +570,4 @@ function FollowUpsCard({ list, error, bounds, rangeLabel, onRefresh }) {
       </div>
     </div>
   );
-}
+}

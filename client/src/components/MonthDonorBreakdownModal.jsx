@@ -335,17 +335,17 @@ function MonthDonorBreakdownModalView({
     downloadCsv(
       file("engaged-donors"),
       [
-        "S.No",
+        "SI.No",
         "Donor",
         `FY ${fy1} Amount`,
         `FY ${fy1} Type`,
         `FY ${fy2} Amount`,
         `FY ${fy2} Type`,
+        "SPOC",
+        "KAM",
         ...(showMonthCol ? [`FY ${fy2} Month`] : []),
         "Difference (%)",
         "Difference (₹)",
-        "KAM",
-        "SPOC",
         "Category",
         "Remarks",
         "Calls",
@@ -357,11 +357,11 @@ function MonthDonorBreakdownModalView({
         r.fy1Type || "",
         r.fy2Amount ?? "",
         r.fy2Type || "",
+        r.spoc || "",
+        r.kam || "",
         ...(showMonthCol ? [r.fy2Month || ""] : []),
         r.diffPct == null ? "" : r.diffPct.toFixed(2),
         r.diffAmount ?? "",
-        r.kam || "",
-        r.spoc || "",
         catText(r.category),
         remarksForExport(remarksById[r.accountId]),
         (callsById[r.accountId] || []).length,
@@ -371,15 +371,15 @@ function MonthDonorBreakdownModalView({
   const exportNotEngaged = () =>
     downloadCsv(
       file("not-engaged-donors"),
-      ["S.No", "Donor", `FY ${fy1} Amount`, `FY ${fy1} Type`, "KAM", "SPOC", "Category", "Remarks", "Calls"],
-      notEngaged.filtered.map((r, i) => [i + 1, r.account, r.fy1Amount ?? "", r.fy1Type || "", r.kam || "", r.spoc || "", catText(r.category), remarksForExport(remarksById[r.accountId]), (callsById[r.accountId] || []).length])
+      ["SI.No", "Donor", `FY ${fy1} Amount`, `FY ${fy1} Type`, "SPOC", "KAM", "Category", "Remarks", "Calls"],
+      notEngaged.filtered.map((r, i) => [i + 1, r.account, r.fy1Amount ?? "", r.fy1Type || "", r.spoc || "", r.kam || "", catText(r.category), remarksForExport(remarksById[r.accountId]), (callsById[r.accountId] || []).length])
     );
 
   const exportReturning = () =>
     downloadCsv(
       file("returning-donors"),
       [
-        "S.No",
+        "SI.No",
         "Donor",
         `FY ${fy1} Amount`,
         `FY ${fy1} Type`,
@@ -387,8 +387,8 @@ function MonthDonorBreakdownModalView({
         `FY ${fy2} Amount`,
         `FY ${fy2} Type`,
         "Platform",
-        "KAM",
         "SPOC",
+        "KAM",
         "Category",
         "Remarks",
         "Calls",
@@ -402,8 +402,8 @@ function MonthDonorBreakdownModalView({
         r.fy2Amount ?? "",
         r.fy2Type || "",
         r.platform || "",
-        r.kam || "",
         r.spoc || "",
+        r.kam || "",
         catText(r.category),
         remarksForExport(remarksById[r.accountId]),
         (callsById[r.accountId] || []).length,
@@ -413,15 +413,15 @@ function MonthDonorBreakdownModalView({
   const exportNew = () =>
     downloadCsv(
       file("new-donors"),
-      ["S.No", "Donor", `FY ${fy2} Amount`, `FY ${fy2} Type`, "Platform", "KAM", "SPOC", "Category", "Remarks", "Calls"],
+      ["SI.No", "Donor", `FY ${fy2} Amount`, `FY ${fy2} Type`, "Platform", "SPOC", "KAM", "Category", "Remarks", "Calls"],
       newDonors.filtered.map((r, i) => [
         i + 1,
         r.account,
         r.fy2Amount ?? "",
         r.fy2Type || "",
         r.platform || "",
-        r.kam || "",
         r.spoc || "",
+        r.kam || "",
         catText(r.category),
         remarksForExport(remarksById[r.accountId]),
         (callsById[r.accountId] || []).length,
@@ -431,7 +431,7 @@ function MonthDonorBreakdownModalView({
   const exportPast = () =>
     downloadCsv(
       file("past-donors"),
-      ["S.No", "Donor", "Prior FY Giving", `FY ${fy2} Amount`, `FY ${fy2} Type`, "Platform", "KAM", "SPOC", "Category", "Remarks", "Calls"],
+      ["SI.No", "Donor", "Prior FY Giving", `FY ${fy2} Amount`, `FY ${fy2} Type`, "Platform", "SPOC", "KAM", "Category", "Remarks", "Calls"],
       past.filtered.map((r, i) => [
         i + 1,
         r.account,
@@ -439,8 +439,8 @@ function MonthDonorBreakdownModalView({
         r.fy2Amount ?? "",
         r.fy2Type || "",
         r.platform || "",
-        r.kam || "",
         r.spoc || "",
+        r.kam || "",
         catText(r.category),
         remarksForExport(remarksById[r.accountId]),
         (callsById[r.accountId] || []).length,
@@ -491,16 +491,16 @@ function MonthDonorBreakdownModalView({
                     <table className={`w-full text-sm ${showMonthCol ? "min-w-[1300px]" : "min-w-[1200px]"}`}>
                       <thead>
                         <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
-                          <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">S.No</th>
+                          <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">SI.No</th>
                           <SortTh label="Donor" field="account" table={engaged} style={DONOR_STYLE} className="bg-white z-20" />
                           <SortTh label={`FY ${fy1} Amount`} field="fy1Amount" table={engaged} align="right" />
                           <FilterTh label={`FY ${fy1} Type`} field="fy1Type" table={engaged} />
                           <SortTh label={`FY ${fy2} Amount`} field="fy2Amount" table={engaged} align="right" />
                           <FilterTh label={`FY ${fy2} Type`} field="fy2Type" table={engaged} />
+                          <FilterTh label="SPOC" field="spoc" table={engaged} />
+                          <FilterTh label="KAM" field="kam" table={engaged} />
                           {showMonthCol && <th className="px-4 py-2 font-semibold">FY {fy2} Month</th>}
                           <th className="px-4 py-2 font-semibold text-right">Difference</th>
-                          <FilterTh label="KAM" field="kam" table={engaged} />
-                          <FilterTh label="SPOC" field="spoc" table={engaged} />
                           <FilterTh label="Category" field="category" table={engaged} />
                           <th className="px-4 py-2 font-semibold">Remarks</th>
                           <th className="px-4 py-2 font-semibold text-center">Calls</th>
@@ -515,14 +515,14 @@ function MonthDonorBreakdownModalView({
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy1Type}</td>
                             <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
+                            <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
+                            <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                             {showMonthCol && (
                               <td className="px-4 py-2 whitespace-nowrap">
                                 <MonthPill month={r.fy2Month} split={r.fy2MonthSplit} />
                               </td>
                             )}
                             <td className="px-4 py-2 text-right"><DiffBadge pct={r.diffPct} amount={r.diffAmount} /></td>
-                            <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
-                            <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
                             <td className="px-4 py-2 whitespace-nowrap"><CategoryBadge value={r.category} /></td>
                             <td className="px-4 py-2 align-middle">
                               <RemarksCell notes={remarksById[r.accountId]} />
@@ -553,12 +553,12 @@ function MonthDonorBreakdownModalView({
                     <table className="w-full text-sm min-w-[940px]">
                       <thead>
                         <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
-                          <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">S.No</th>
+                          <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">SI.No</th>
                           <SortTh label="Donor" field="account" table={notEngaged} style={DONOR_STYLE} className="bg-white z-20" />
                           <SortTh label={`FY ${fy1} Amount`} field="fy1Amount" table={notEngaged} align="right" />
                           <FilterTh label={`FY ${fy1} Type`} field="fy1Type" table={notEngaged} />
-                          <FilterTh label="KAM" field="kam" table={notEngaged} />
                           <FilterTh label="SPOC" field="spoc" table={notEngaged} />
+                          <FilterTh label="KAM" field="kam" table={notEngaged} />
                           <FilterTh label="Category" field="category" table={notEngaged} />
                           <th className="px-4 py-2 font-semibold">Remarks</th>
                           <th className="px-4 py-2 font-semibold text-center">Calls</th>
@@ -571,8 +571,8 @@ function MonthDonorBreakdownModalView({
                             <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
                             <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy1Amount)}</td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy1Type}</td>
-                            <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
+                            <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                             <td className="px-4 py-2 whitespace-nowrap"><CategoryBadge value={r.category} /></td>
                             <td className="px-4 py-2 align-middle">
                               <RemarksCell notes={remarksById[r.accountId]} />
@@ -604,15 +604,15 @@ function MonthDonorBreakdownModalView({
                       <table className="w-full text-sm min-w-[1180px]">
                         <thead>
                           <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
-                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">S.No</th>
+                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">SI.No</th>
                             <SortTh label="Donor" field="account" table={returning} style={DONOR_STYLE} className="bg-white z-20" />
                             <SortTh label={`FY ${fy1} Amount`} field="fy1Amount" table={returning} align="right" />
                             <FilterTh label={`FY ${fy1} Type`} field="fy1Type" table={returning} />
                             <SortTh label={`FY ${fy2} Amount`} field="fy2Amount" table={returning} align="right" />
                             <FilterTh label={`FY ${fy2} Type`} field="fy2Type" table={returning} />
                             <FilterTh label="Platform" field="platform" table={returning} />
-                            <FilterTh label="KAM" field="kam" table={returning} />
                             <FilterTh label="SPOC" field="spoc" table={returning} />
+                            <FilterTh label="KAM" field="kam" table={returning} />
                             <FilterTh label="Category" field="category" table={returning} />
                             <th className="px-4 py-2 font-semibold">Remarks</th>
                             <th className="px-4 py-2 font-semibold text-center">Calls</th>
@@ -630,8 +630,8 @@ function MonthDonorBreakdownModalView({
                               <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
-                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
+                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap"><CategoryBadge value={r.category} /></td>
                               <td className="px-4 py-2 align-middle">
                                 <RemarksCell notes={remarksById[r.accountId]} />
@@ -660,13 +660,13 @@ function MonthDonorBreakdownModalView({
                       <table className="w-full text-sm min-w-[940px]">
                         <thead>
                           <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
-                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">S.No</th>
+                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">SI.No</th>
                             <SortTh label="Donor" field="account" table={newDonors} style={DONOR_STYLE} className="bg-white z-20" />
                             <SortTh label={`FY ${fy2} Amount`} field="fy2Amount" table={newDonors} align="right" />
                             <FilterTh label={`FY ${fy2} Type`} field="fy2Type" table={newDonors} />
                             <FilterTh label="Platform" field="platform" table={newDonors} />
-                            <FilterTh label="KAM" field="kam" table={newDonors} />
                             <FilterTh label="SPOC" field="spoc" table={newDonors} />
+                            <FilterTh label="KAM" field="kam" table={newDonors} />
                             <FilterTh label="Category" field="category" table={newDonors} />
                             <th className="px-4 py-2 font-semibold">Remarks</th>
                             <th className="px-4 py-2 font-semibold text-center">Calls</th>
@@ -680,8 +680,8 @@ function MonthDonorBreakdownModalView({
                               <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
-                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
+                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap"><CategoryBadge value={r.category} /></td>
                               <td className="px-4 py-2 align-middle">
                                 <RemarksCell notes={remarksById[r.accountId]} />
@@ -710,14 +710,14 @@ function MonthDonorBreakdownModalView({
                       <table className="w-full text-sm min-w-[1120px]">
                         <thead>
                           <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
-                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">S.No</th>
+                            <th style={NUM_STYLE} className="px-4 py-2 font-semibold bg-white z-20">SI.No</th>
                             <SortTh label="Donor" field="account" table={past} style={DONOR_STYLE} className="bg-white z-20" />
                             <th className="px-4 py-2 font-semibold">Prior FY Giving</th>
                             <SortTh label={`FY ${fy2} Amount`} field="fy2Amount" table={past} align="right" />
                             <FilterTh label={`FY ${fy2} Type`} field="fy2Type" table={past} />
                             <FilterTh label="Platform" field="platform" table={past} />
-                            <FilterTh label="KAM" field="kam" table={past} />
                             <FilterTh label="SPOC" field="spoc" table={past} />
+                            <FilterTh label="KAM" field="kam" table={past} />
                             <FilterTh label="Category" field="category" table={past} />
                             <th className="px-4 py-2 font-semibold">Remarks</th>
                             <th className="px-4 py-2 font-semibold text-center">Calls</th>
@@ -732,8 +732,8 @@ function MonthDonorBreakdownModalView({
                               <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
-                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
+                              <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                               <td className="px-4 py-2 whitespace-nowrap"><CategoryBadge value={r.category} /></td>
                               <td className="px-4 py-2 align-middle">
                                 <RemarksCell notes={remarksById[r.accountId]} />
@@ -772,4 +772,4 @@ export default function MonthDonorBreakdownModal(props) {
       <DonorCallsModal open={!!callsDonor} onClose={() => setCallsDonor(null)} donor={callsDonor} />
     </>
   );
-}
+}

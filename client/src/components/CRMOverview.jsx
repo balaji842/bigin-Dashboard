@@ -611,6 +611,7 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
             <table className="w-full text-sm min-w-[500px]">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
+                  <th className="px-4 py-2 font-semibold">SI.No</th>
                   <th className="px-4 py-2 font-semibold">Month</th>
                   <th className="px-4 py-2 font-semibold text-right">Amount</th>
                   <th className="px-4 py-2 font-semibold text-right">Donors</th>
@@ -619,6 +620,7 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
               <tbody>
                 {data.monthWise.map((m, i) => (
                   <tr key={m.name} className={i % 2 === 1 ? "bg-slate-50" : ""}>
+                    <td className="px-4 py-2 text-slate-400">{i + 1}</td>
                     <td className="px-4 py-2 text-navy-900 font-medium">{m.name}</td>
                     <td className="px-4 py-2 text-right">{moneyCr(m.amount)}</td>
                     <td className="px-4 py-2 text-right">
@@ -728,4 +730,4 @@ export default function CRMOverview({ category = null, hideFilters = false, afte
       />
     </div>
   );
-}
+}

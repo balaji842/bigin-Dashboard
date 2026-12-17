@@ -70,6 +70,7 @@ function StageTable({ donorsByStage, dealValueByStage, totalPipelineValue }) {
         <table className="w-full text-sm min-w-[480px]">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
+              <th className="px-4 sm:px-5 py-3 font-semibold">SI.No</th>
               <th className="px-4 sm:px-5 py-3 font-semibold">Stage</th>
               <th className="px-4 sm:px-5 py-3 font-semibold text-right">donors</th>
               <th className="px-4 sm:px-5 py-3 font-semibold text-right">Value</th>
@@ -79,6 +80,7 @@ function StageTable({ donorsByStage, dealValueByStage, totalPipelineValue }) {
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.name} className={i % 2 === 1 ? "bg-slate-50" : ""}>
+                <td className="px-4 sm:px-5 py-2.5 text-slate-400">{i + 1}</td>
                 <td className="px-4 sm:px-5 py-2.5 text-navy-900 font-medium whitespace-nowrap">
                   {r.name}
                 </td>
@@ -216,4 +218,4 @@ export default function Overview({ data }) {
       </div>
     </div>
   );
-}
+}

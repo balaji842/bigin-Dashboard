@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 // Mubithaa"), when the company was created, related records and notes — newest first,
 // grouped by financial year. Click still opens the donor's history.
 
+const SHOW_ACTIVITY_POPUP = false;
 const CARD_W = 400;
 const cache = new Map(); // ids -> { at, data }
 const FRESH_MS = 60 * 1000;
@@ -126,6 +127,7 @@ export default function CompanyActivityName({ donor, onClick }) {
   };
 
   const open = () => {
+    if (!SHOW_ACTIVITY_POPUP) return;
     window.clearTimeout(timer.current);
     if (anchor) return;
     window.clearTimeout(openTimer.current);

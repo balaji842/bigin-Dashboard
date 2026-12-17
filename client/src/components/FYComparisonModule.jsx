@@ -238,6 +238,7 @@ function ComparisonTable({ title, rows, fy1, fy2, theme }) {
         <table className="w-full text-sm min-w-[520px]">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
+              <th className="px-4 py-2 font-semibold">SI.No</th>
               <th className="px-4 py-2 font-semibold">Name</th>
               <th className="px-4 py-2 font-semibold text-right">FY {fy1}</th>
               <th className="px-4 py-2 font-semibold text-right">FY {fy2}</th>
@@ -250,6 +251,7 @@ function ComparisonTable({ title, rows, fy1, fy2, theme }) {
                 r.amountA > 0 ? ((r.amountB - r.amountA) / r.amountA) * 100 : r.amountB > 0 ? 100 : 0;
               return (
                 <tr key={r.name} className={i % 2 === 1 ? "bg-slate-50" : ""}>
+                  <td className="px-4 py-2 text-slate-400">{i + 1}</td>
                   <td className="px-4 py-2 text-navy-900 font-medium whitespace-nowrap">{r.name}</td>
                   <td className="px-4 py-2 text-right text-slate-600">{moneyCr(r.amountA)}</td>
                   <td className="px-4 py-2 text-right text-slate-600">{moneyCr(r.amountB)}</td>
@@ -261,7 +263,7 @@ function ComparisonTable({ title, rows, fy1, fy2, theme }) {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-4 text-center text-slate-400 text-xs">No data</td>
+                <td colSpan={5} className="px-4 py-4 text-center text-slate-400 text-xs">No data</td>
               </tr>
             )}
           </tbody>
@@ -313,6 +315,7 @@ function MonthlyTable({ rows, fy1, fy2, onBreakdownClick, onDonorCountClick }) {
         <table className="w-full text-sm min-w-[980px]">
           <thead>
             <tr className="text-center text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
+              <th rowSpan={2} className="px-4 py-2 font-semibold text-left align-bottom">SI.No</th>
               <th rowSpan={2} className="px-4 py-2 font-semibold text-left align-bottom">Month</th>
               <th colSpan={2} className="px-4 py-2 font-semibold border-l border-slate-100">FY {fy1}</th>
               <th colSpan={2} className="px-4 py-2 font-semibold border-l border-slate-100">FY {fy2}</th>
@@ -341,6 +344,7 @@ function MonthlyTable({ rows, fy1, fy2, onBreakdownClick, onDonorCountClick }) {
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.name} className={i % 2 === 1 ? "bg-slate-50" : ""}>
+                <td className="px-4 py-2 text-slate-400">{i + 1}</td>
                 <td className="px-4 py-2 text-navy-900 font-medium whitespace-nowrap">{r.name}</td>
                 <td className="px-4 py-2 text-right text-slate-600 border-l border-slate-100">{moneyCr(r.amountA)}</td>
                 <td className="px-4 py-2 text-right">{donorsCell(r.donorsA, fy1, r.name)}</td>
@@ -783,4 +787,4 @@ export default function FYComparisonModule() {
       />
     </div>
   );
-}
+}

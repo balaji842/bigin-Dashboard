@@ -16,7 +16,7 @@ import { StageCell } from "./StageDates.jsx";
 const DEFAULT_FILTERS = { platform: null, kam: null, spoc: null, type: null, donorType: null, category: null, stageName: null };
 
 
-// Frozen columns: the "#" column and the Donor name stay in place while
+// Frozen columns: the "SI.No" column and the Donor name stay in place while
 // every other column scrolls sideways underneath them.
 const NUM_W = 48;
 const CK_W = 48; // the tick-box column (Pipeline popups only)
@@ -232,13 +232,15 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
     downloadCsv(
       `${heading.replace(/[^\w\- ]+/g, "").trim() || "donor-list"}.csv`,
       [
-        "#",
+        "SI.No",
         "Donor",
         "Amount",
-        ...(hasCreated ? ["Created", "Days since created"] : []),
-        ...(hasStages ? ["Stages"] : []),
-        ...(spocFirst ? ["SPOC", "Platform", "KAM"] : ["Platform", "KAM", "SPOC"]),
         "Donation Type",
+        ...(hasStages ? ["Stages"] : ["Platform"]),
+        "SPOC",
+        "KAM",
+        ...(hasStages ? ["Platform"] : []),
+        ...(hasCreated ? ["Created", "Days since created"] : []),
         "Donor Type",
         ...(hasCategory ? ["Category"] : []),
         "Remarks",
@@ -248,10 +250,12 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
         i + 1,
         d.account,
         d.amount,
-        ...(hasCreated ? [d.createdTime ? fmtDate(d.createdTime) : "", d.createdTime ? daysBetween(d.createdTime) : ""] : []),
-        ...(hasStages ? [d.stage || ""] : []),
-        ...(spocFirst ? [d.spoc, d.platform, d.kam] : [d.platform, d.kam, d.spoc]),
         d.type,
+        ...(hasStages ? [d.stage || ""] : [d.platform]),
+        d.spoc,
+        d.kam,
+        ...(hasStages ? [d.platform] : []),
+        ...(hasCreated ? [d.createdTime ? fmtDate(d.createdTime) : "", d.createdTime ? daysBetween(d.createdTime) : ""] : []),
         d.donorType,
         ...(hasCategory ? [d.category === "—" ? "" : d.category] : []),
         remarksForExport(remarksById[d.accountId]),
@@ -346,7 +350,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                   style={{ position: "sticky", left: ckW, width: NUM_W, minWidth: NUM_W, maxWidth: NUM_W }}
                   className="px-4 py-2 font-semibold bg-white z-20"
                 >
-                  #
+                  SI.No
                 </th>
                 <th
                   style={{
@@ -374,6 +378,17 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     onSort={setSortFor("amount")}
                   />
                 </th>
+                <th className="px-4 py-2 font-semibold">
+                  <HeaderFilterMenu
+                    variant="light"
+                    label="Donation Type"
+                    options={typeOptions}
+                    selected={filters.type}
+                    onToggle={toggleOption("type")}
+                    onSelectAll={selectAll("type")}
+                    onClearAll={clearAll("type")}
+                  />
+                </th>
                 {hasStages && (
                   <th className="px-4 py-2 font-semibold">
                     <HeaderFilterMenu
@@ -387,43 +402,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     />
                   </th>
                 )}
-                {spocFirst ? (
-                  <>
-                <th className="px-4 py-2 font-semibold">
-                  <HeaderFilterMenu
-                    variant="light"
-                    label="SPOC"
-                    options={spocOptions}
-                    selected={filters.spoc}
-                    onToggle={toggleOption("spoc")}
-                    onSelectAll={selectAll("spoc")}
-                    onClearAll={clearAll("spoc")}
-                  />
-                </th>
-                <th className="px-4 py-2 font-semibold">
-                  <HeaderFilterMenu
-                    variant="light"
-                    label="Platform"
-                    options={platformOptions}
-                    selected={filters.platform}
-                    onToggle={toggleOption("platform")}
-                    onSelectAll={selectAll("platform")}
-                    onClearAll={clearAll("platform")}
-                  />
-                </th>
-                <th className="px-4 py-2 font-semibold">
-                  <HeaderFilterMenu
-                    variant="light"
-                    label="KAM"
-                    options={kamOptions}
-                    selected={filters.kam}
-                    onToggle={toggleOption("kam")}
-                    onSelectAll={selectAll("kam")}
-                    onClearAll={clearAll("kam")}
-                  />
-                </th>
-                  </>
-                ) : (
+                {!hasStages && (
                   <>
                 <th className="px-4 py-2 font-semibold">
                   <HeaderFilterMenu
@@ -434,28 +413,6 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     onToggle={toggleOption("platform")}
                     onSelectAll={selectAll("platform")}
                     onClearAll={clearAll("platform")}
-                  />
-                </th>
-                <th className="px-4 py-2 font-semibold">
-                  <HeaderFilterMenu
-                    variant="light"
-                    label="KAM"
-                    options={kamOptions}
-                    selected={filters.kam}
-                    onToggle={toggleOption("kam")}
-                    onSelectAll={selectAll("kam")}
-                    onClearAll={clearAll("kam")}
-                  />
-                </th>
-                <th className="px-4 py-2 font-semibold">
-                  <HeaderFilterMenu
-                    variant="light"
-                    label="SPOC"
-                    options={spocOptions}
-                    selected={filters.spoc}
-                    onToggle={toggleOption("spoc")}
-                    onSelectAll={selectAll("spoc")}
-                    onClearAll={clearAll("spoc")}
                   />
                 </th>
                   </>
@@ -463,14 +420,40 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                 <th className="px-4 py-2 font-semibold">
                   <HeaderFilterMenu
                     variant="light"
-                    label="Donation Type"
-                    options={typeOptions}
-                    selected={filters.type}
-                    onToggle={toggleOption("type")}
-                    onSelectAll={selectAll("type")}
-                    onClearAll={clearAll("type")}
+                    label="SPOC"
+                    options={spocOptions}
+                    selected={filters.spoc}
+                    onToggle={toggleOption("spoc")}
+                    onSelectAll={selectAll("spoc")}
+                    onClearAll={clearAll("spoc")}
                   />
                 </th>
+                <th className="px-4 py-2 font-semibold">
+                  <HeaderFilterMenu
+                    variant="light"
+                    label="KAM"
+                    options={kamOptions}
+                    selected={filters.kam}
+                    onToggle={toggleOption("kam")}
+                    onSelectAll={selectAll("kam")}
+                    onClearAll={clearAll("kam")}
+                  />
+                </th>
+                {hasStages && (
+                  <>
+                <th className="px-4 py-2 font-semibold">
+                  <HeaderFilterMenu
+                    variant="light"
+                    label="Platform"
+                    options={platformOptions}
+                    selected={filters.platform}
+                    onToggle={toggleOption("platform")}
+                    onSelectAll={selectAll("platform")}
+                    onClearAll={clearAll("platform")}
+                  />
+                </th>
+                  </>
+                )}
                 <th className="px-4 py-2 font-semibold">
                   <HeaderFilterMenu
                     variant="light"
@@ -530,30 +513,16 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
                     {d.account}
                   </td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">{fullMoney(d.amount)}</td>
+                  <td className="px-4 py-2 whitespace-nowrap">{d.type || "—"}</td>
                   {hasStages && (
                     <td className="px-4 py-2 whitespace-nowrap">
                       <StageCell deal={d} days={daysInStage(d)} history={historyOf(d)} loading={stage.status === "loading"} />
                     </td>
                   )}
-                  {(() => {
-                    const platformTd = <td className="px-4 py-2 whitespace-nowrap">{d.platform}</td>;
-                    const kamTd = <td className="px-4 py-2 whitespace-nowrap">{d.kam}</td>;
-                    const spocTd = <td className="px-4 py-2 whitespace-nowrap">{d.spoc || "—"}</td>;
-                    return spocFirst ? (
-                      <>
-                        {spocTd}
-                        {platformTd}
-                        {kamTd}
-                      </>
-                    ) : (
-                      <>
-                        {platformTd}
-                        {kamTd}
-                        {spocTd}
-                      </>
-                    );
-                  })()}
-                  <td className="px-4 py-2 whitespace-nowrap">{d.type || "—"}</td>
+                  {!hasStages && <td className="px-4 py-2 whitespace-nowrap">{d.platform}</td>}
+                  <td className="px-4 py-2 whitespace-nowrap">{d.spoc || "—"}</td>
+                  <td className="px-4 py-2 whitespace-nowrap">{d.kam}</td>
+                  {hasStages && <td className="px-4 py-2 whitespace-nowrap">{d.platform}</td>}
                   <td className="px-4 py-2 whitespace-nowrap">{d.donorType || "—"}</td>
                   {hasCategory && (
                     <td className="px-4 py-2 whitespace-nowrap">
@@ -617,4 +586,4 @@ export default function DonorDrilldownModal(props) {
       <DonorCallsModal open={!!callsDonor} onClose={() => setCallsDonor(null)} donor={callsDonor} />
     </>
   );
-}
+}

@@ -419,8 +419,8 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
   const handleExport = () => {
     downloadCsv(
       "donor-history.csv",
-      ["S.No", "Donor Name", "Total Amount", "Category", "Mobile Number", "Donor Type", "Platform", "KAM", "SPOC", "Donor", "Remarks", "Calls"],
-      filtered.map((d, i) => [i + 1, d.account, d.totalAmount, d.category || "", (d.phones || []).join(", "), d.donorType, d.platform, d.kam, d.spoc, d.donor === "—" ? "" : d.donor, remarksForExport(d), (d.calls || []).length])
+      ["SI.No", "Donor Name", "Total Amount", "Platform", "SPOC", "KAM", "Category", "Mobile Number", "Donor Type", "Donor", "Remarks", "Calls"],
+      filtered.map((d, i) => [i + 1, d.account, d.totalAmount, d.platform, d.spoc, d.kam, d.category || "", (d.phones || []).join(", "), d.donorType, d.donor === "—" ? "" : d.donor, remarksForExport(d), (d.calls || []).length])
     );
   };
 
@@ -458,7 +458,7 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                 style={{ position: "sticky", left: 0, width: SNO_W, minWidth: SNO_W, maxWidth: SNO_W }}
                 className="px-5 py-3 font-semibold bg-navy-900 z-20"
               >
-                S.No
+                SI.No
               </th>
               <th
                 style={{
@@ -478,6 +478,36 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                   label="Total Amount"
                   sortDir={sortColumn === "totalAmount" ? sortDir : null}
                   onSort={setSortFor("totalAmount")}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <HeaderFilterMenu
+                  label="Platform"
+                  options={platformOptions}
+                  selected={filters.platform}
+                  onToggle={toggleOption("platform")}
+                  onSelectAll={selectAll("platform")}
+                  onClearAll={clearAll("platform")}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <HeaderFilterMenu
+                  label="SPOC"
+                  options={spocOptions}
+                  selected={filters.spoc}
+                  onToggle={toggleOption("spoc")}
+                  onSelectAll={selectAll("spoc")}
+                  onClearAll={clearAll("spoc")}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <HeaderFilterMenu
+                  label="KAM"
+                  options={kamOptions}
+                  selected={filters.kam}
+                  onToggle={toggleOption("kam")}
+                  onSelectAll={selectAll("kam")}
+                  onClearAll={clearAll("kam")}
                 />
               </th>
               <th className="px-5 py-3 font-semibold">
@@ -512,36 +542,6 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                   onToggle={toggleOption("donorType")}
                   onSelectAll={selectAll("donorType")}
                   onClearAll={clearAll("donorType")}
-                />
-              </th>
-              <th className="px-5 py-3 font-semibold">
-                <HeaderFilterMenu
-                  label="Platform"
-                  options={platformOptions}
-                  selected={filters.platform}
-                  onToggle={toggleOption("platform")}
-                  onSelectAll={selectAll("platform")}
-                  onClearAll={clearAll("platform")}
-                />
-              </th>
-              <th className="px-5 py-3 font-semibold">
-                <HeaderFilterMenu
-                  label="KAM"
-                  options={kamOptions}
-                  selected={filters.kam}
-                  onToggle={toggleOption("kam")}
-                  onSelectAll={selectAll("kam")}
-                  onClearAll={clearAll("kam")}
-                />
-              </th>
-              <th className="px-5 py-3 font-semibold">
-                <HeaderFilterMenu
-                  label="SPOC"
-                  options={spocOptions}
-                  selected={filters.spoc}
-                  onToggle={toggleOption("spoc")}
-                  onSelectAll={selectAll("spoc")}
-                  onClearAll={clearAll("spoc")}
                 />
               </th>
               <th className="px-5 py-3 font-semibold">
@@ -585,6 +585,9 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                 <td className="px-5 py-3 text-right font-bold text-navy-900 whitespace-nowrap">
                   {moneyForDonorType(d.totalAmount, d.donorType)}
                 </td>
+                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.platform}</td>
+                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.spoc}</td>
+                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.kam}</td>
                 <td className="px-5 py-3">
                   <CategoryBadge value={d.category} />
                 </td>
@@ -594,9 +597,6 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
                 <td className="px-5 py-3">
                   <DonorTypeBadge donorType={d.donorType} />
                 </td>
-                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.platform}</td>
-                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.kam}</td>
-                <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{d.spoc}</td>
                 <td className="px-5 py-3">
                   <DonorsCell names={d.donorList || (d.donor && d.donor !== "—" ? [d.donor] : [])} />
                 </td>
@@ -670,4 +670,4 @@ const DonorHistoryTable = forwardRef(function DonorHistoryTable({ donors, onSele
   );
 });
 
-export default DonorHistoryTable;
+export default DonorHistoryTable;
