@@ -58,6 +58,27 @@ const PAGE_TITLES = {
    },
 };
 
+// Page id -> address-bar path. Paths are matched without caring about
+// upper/lower case, so /Overview and /overview both work.
+const PAGE_PATHS = {
+  "crm-overview": "/overview",
+  "closed-donors": "/conversion",
+  "standard-pipeline": "/pipeline",
+  "fy-comparison": "/comparison",
+  "engagement-status": "/engagementstatus",
+  "overall-comparison": "/overallcomparison",
+  "cer-dashboard": "/cerdashboard",
+  "other-dashboards": "/otherdashboards",
+  meetings: "/meetings",
+  "daily-updates": "/dailyupdates",
+};
+
+function pageFromPath(pathname) {
+  const clean = (pathname || "/").toLowerCase().replace(/\/+$/, "") || "/";
+  const hit = Object.entries(PAGE_PATHS).find(([, p]) => p === clean);
+  return hit ? hit[0] : "crm-overview"; // "/" or unknown path -> Overview
+}
+
 export default function App() {
   // Opening the site does NOT force a re-download from Zoho any more —
   // each page just asks the server for its data, and the server answers
@@ -75,8 +96,28 @@ export default function App() {
     setCollapsed(v);
     try { localStorage.setItem("sidebarCollapsed", v ? "1" : "0"); } catch { /* not important */ }
   };
-  const [activePage, setActivePage] = useState("crm-overview");
+  const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname));
   const [unlocked, setUnlocked] = useState(isUnlocked());
+
+  // keep the address bar in step with the page, and follow Back / Forward
+  const goToPage = (page) => {
+    setActivePage(page);
+    const path = PAGE_PATHS[page] || "/overview";
+    if (window.location.pathname.toLowerCase() !== path) {
+      window.history.pushState({}, "", path);
+    }
+  };
+
+  useEffect(() => {
+    // tidy "/" or an unknown path to the real page URL (no extra history entry)
+    const path = PAGE_PATHS[pageFromPath(window.location.pathname)];
+    if (window.location.pathname.toLowerCase() !== path) {
+      window.history.replaceState({}, "", path);
+    }
+    const onPop = () => setActivePage(pageFromPath(window.location.pathname));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const refreshData = () => {
     setLoading(true);
@@ -106,7 +147,7 @@ export default function App() {
         onCollapse={() => setCollapsedSaved(true)}
         activePage={activePage}
         onNavigate={(page) => {
-          setActivePage(page);
+          goToPage(page);
           setSidebarOpen(false);
         }}
       />
