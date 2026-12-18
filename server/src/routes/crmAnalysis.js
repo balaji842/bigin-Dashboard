@@ -36,6 +36,8 @@ import {
 } from "../lib/dealHelpers.js";
 import { getNotes, invalidateNotesCache } from "../lib/notesCache.js";
 import { buildFollowUps } from "../lib/followUps.js";
+import { runReminders, startReminderScheduler } from "../lib/followUpReminders.js";
+import crypto from "crypto";
 import { getCompanyActivity } from "../lib/companyActivity.js";
 import { getContactToAccount } from "../lib/contactsCache.js";
 import { getEvents } from "../lib/eventsCache.js";
@@ -135,6 +137,9 @@ function datasetViews(donors) {
 }
 
 const router = Router();
+
+// the built-in 10:00 AM IST timer that mails SPOCs about their follow-ups (see lib/followUpReminders.js)
+startReminderScheduler();
 
 // GET /api/crm-analysis/filter-options
 // Distinct Type/KAM/SPOC/Platform values across every deal (closed and
@@ -1316,6 +1321,24 @@ router.get("/crm-analysis/follow-ups", async (_req, res) => {
   } catch (err) {
     console.error("[follow-ups]", err.message);
     res.status(500).json({ error: `Couldn't load follow ups: ${err.message}` });
+  }
+});
+
+// GET /api/crm-analysis/follow-ups/send-reminders?key=<REMINDER_KEY>[&dry=1][&force=1]
+// Runs the follow-up reminder job now (for a free outside timer such as cron-job.org, which
+// also wakes a sleeping Render). Only sends between 10:00 AM and 12:00 noon IST, and never
+// the same reminder twice. dry=1 -> only shows what WOULD be sent. force=1 -> ignore the time window.
+router.get("/crm-analysis/follow-ups/send-reminders", async (req, res) => {
+  const secret = String(process.env.REMINDER_KEY || "");
+  if (!secret) return res.status(503).json({ error: "Reminders by link are switched off: add REMINDER_KEY to the server settings." });
+  const given = Buffer.from(String(req.query.key || ""));
+  const want = Buffer.from(secret);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(401).json({ error: "Wrong key." });
+  try {
+    res.json(await runReminders({ dry: req.query.dry === "1", ignoreWindow: req.query.force === "1" }));
+  } catch (err) {
+    console.error("[reminders]", err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 

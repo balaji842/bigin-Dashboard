@@ -73,6 +73,49 @@ const IconWarn = (p) => (
   </Svg>
 );
 
+// the SPOC's saved email, ignoring capital letters and stray spaces in the name
+const emailFor = (map, spoc) => {
+  if (!map) return "";
+  if (map[spoc]) return map[spoc];
+  const want = String(spoc || "").trim().toLowerCase();
+  const hit = Object.keys(map).find((k) => k.trim().toLowerCase() === want);
+  return hit ? map[hit] : "";
+};
+// typing "k" finds every SPOC whose name or email starts with k
+const matchesQuery = (it, q) => !q || it.email.toLowerCase().startsWith(q) || it.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+
+// the drop-down list under an email box (drawn on the page itself so the scrolling To box can't clip it)
+function SuggestList({ anchor, items, active, onPick }) {
+  if (!anchor || !anchor.isConnected || items.length === 0) return null;
+  const r = anchor.getBoundingClientRect();
+  const width = Math.max(r.width, 320);
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+  const maxHeight = Math.max(120, Math.min(280, window.innerHeight - r.bottom - 16));
+  return createPortal(
+    <ul role="listbox" data-suggest style={{ position: "fixed", left, top: r.bottom + 4, width, maxHeight }} className="z-[90] overflow-auto rounded-xl border border-[#dadce0] bg-white py-1 text-[14px] shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+      {items.map((it, i) => (
+        <li
+          key={it.email}
+          role="option"
+          aria-selected={i === active}
+          ref={(el) => i === active && el?.scrollIntoView?.({ block: "nearest" })}
+          // mousedown (not click) so the box keeps its focus while you choose
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onPick(it);
+          }}
+          className={`flex cursor-pointer items-center gap-3 px-3.5 py-2 ${i === active ? "bg-[#eef3fc]" : "hover:bg-[#f1f3f4]"}`}
+        >
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0b57d0] text-xs font-semibold uppercase text-white">{it.name.slice(0, 1)}</span>
+          <span className="font-medium text-[#1f1f1f]">{it.name}</span>
+          <span className="ml-auto truncate text-[#5f6368]">{it.email}</span>
+        </li>
+      ))}
+    </ul>,
+    document.body
+  );
+}
+
 function ToolButton({ label, onClick, children, active }) {
   return (
     <button
@@ -99,7 +142,11 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
   const [bodyHtml, setBodyHtml] = useState("");
   const [includeTable, setIncludeTable] = useState(true);
   const [showCc, setShowCc] = useState(false);
-  const [cc, setCc] = useState("");
+  const [ccItems, setCcItems] = useState([]); // addresses already added to Cc
+  const [ccDraft, setCcDraft] = useState(""); // what is being typed in the Cc box
+  const [suggest, setSuggest] = useState(null); // null | { key: spoc name or "cc", el: the input }
+  const [sIdx, setSIdx] = useState(-1); // highlighted suggestion (-1 = none)
+  const ccRef = useRef(null);
   const [minimized, setMinimized] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState(null); // text shown in the red bar
@@ -119,7 +166,10 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
     setBodyHtml("");
     setIncludeTable(true);
     setShowCc(false);
-    setCc("");
+    setCcItems([]);
+    setCcDraft("");
+    setSuggest(null);
+    setSIdx(-1);
     setMinimized(false);
     setSending(false);
     setProblem(null);
@@ -141,7 +191,7 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
         if (cancelled) return;
         setSetup(s);
         // fill in the addresses we already know, without overwriting anything typed meanwhile
-        setChips((prev) => prev.map((c) => (c.email ? c : { ...c, email: s.emails?.[c.spoc] || "" })));
+        setChips((prev) => prev.map((c) => (c.email ? c : { ...c, email: emailFor(s.emails, c.spoc) })));
       })
       .catch((e) => !cancelled && setSetupError(e.message));
     return () => {
@@ -239,7 +289,19 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
   };
 
   const todo = useMemo(() => chips.filter((c) => !sentSpocs[c.spoc]), [chips, sentSpocs]);
-  const ccList = useMemo(() => cc.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean), [cc]);
+  const ccList = useMemo(() => [...ccItems, ...ccDraft.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)], [ccItems, ccDraft]);
+  // everyone we have an email for (name + address), shown in the drop-downs
+  const directory = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const [name, email] of Object.entries(setup?.emails || {})) {
+      const e = String(email || "").trim();
+      if (!looksLikeEmail(e) || seen.has(e.toLowerCase())) continue;
+      seen.add(e.toLowerCase());
+      out.push({ name, email: e });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }, [setup]);
   const donorCount = todo.reduce((n, c) => n + c.count, 0);
   const bodyHasTable = /\{\{\s*table\s*\}\}/i.test(bodyHtml);
   const request = (list) => ({ subject, body: editor.current ? editor.current.innerHTML : bodyRef.current, includeTable, cc: ccList, recipients: list.map((c) => ({ spoc: c.spoc, email: c.email.trim(), dealIds: c.dealIds })) });
@@ -273,6 +335,7 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
     if (bad) return setProblem(`Type ${bad.spoc}'s email address in the To box.`);
     if (!subject.trim()) return setProblem("Enter a subject.");
     if (!hasText(editor.current ? editor.current.innerHTML : bodyRef.current)) return setProblem("Write a message, or pick a template.");
+    if (ccList.length > 5) return setProblem("Cc can have at most 5 addresses.");
     const badCc = ccList.find((x) => !looksLikeEmail(x));
     if (badCc) return setProblem(`"${badCc}" in Cc is not a valid email address.`);
 
@@ -314,6 +377,71 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
   if (!open) return null;
 
   const notReady = setup && !setup.configured;
+
+  // ── email drop-downs (To and Cc) ─────────────────────────────────────────────
+  const suggestItems = (() => {
+    if (!suggest) return [];
+    const isCc = suggest.key === "cc";
+    let q = (isCc ? ccDraft : chips.find((c) => c.spoc === suggest.key)?.email || "").trim().toLowerCase();
+    // a To box that already holds a saved address shows everyone, so you can switch it
+    if (!isCc && directory.some((d) => d.email.toLowerCase() === q)) q = "";
+    const taken = new Set(isCc ? ccItems.map((x) => x.toLowerCase()) : []);
+    return directory.filter((d) => !taken.has(d.email.toLowerCase()) && matchesQuery(d, q));
+  })();
+  const nameFor = (email) => directory.find((d) => d.email.toLowerCase() === String(email).toLowerCase())?.name || "";
+  const addCc = (email) => {
+    const e = String(email).trim();
+    if (!e) return;
+    if (ccItems.length >= 5 && !ccItems.some((x) => x.toLowerCase() === e.toLowerCase())) return setProblem("Cc can have at most 5 addresses.");
+    setCcItems((prev) => (prev.some((x) => x.toLowerCase() === e.toLowerCase()) || prev.length >= 5 ? prev : [...prev, e]));
+  };
+  const removeCc = (email) => setCcItems((prev) => prev.filter((x) => x !== email));
+  const commitCcDraft = () => {
+    const v = ccDraft.trim();
+    if (looksLikeEmail(v)) {
+      addCc(v);
+      setCcDraft("");
+    }
+  };
+  const pickSuggestion = (it) => {
+    if (!suggest) return;
+    if (suggest.key === "cc") {
+      addCc(it.email);
+      setCcDraft("");
+    } else {
+      setEmail(suggest.key, it.email);
+      setSuggest(null);
+    }
+    setSIdx(-1);
+  };
+  // arrow keys / Enter / Esc inside an email box; true when the key was used
+  const navKeys = (e) => {
+    const n = suggestItems.length;
+    if (!suggest || n === 0) return false;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSIdx((i) => (i + 1) % n);
+      return true;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSIdx((i) => (i <= 0 ? n - 1 : i - 1));
+      return true;
+    }
+    if (e.key === "Enter" && sIdx >= 0 && suggestItems[sIdx]) {
+      e.preventDefault();
+      pickSuggestion(suggestItems[sIdx]);
+      return true;
+    }
+    if (e.key === "Escape") {
+      // close just the list, not the whole message window
+      e.preventDefault();
+      e.stopPropagation();
+      setSuggest(null);
+      return true;
+    }
+    return false;
+  };
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(10,15,35,0.55)] p-4" onMouseDown={(e) => e.stopPropagation()}>
       <div
@@ -438,8 +566,21 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
                                 value={c.email}
                                 placeholder="add email address"
                                 disabled={sending}
-                                onChange={(e) => setEmail(c.spoc, e.target.value)}
-                                onBlur={(e) => rememberEmail(c.spoc, e.target.value)}
+                                autoComplete="off"
+                                onFocus={(e) => {
+                                  setSuggest({ key: c.spoc, el: e.target });
+                                  setSIdx(-1);
+                                }}
+                                onKeyDown={navKeys}
+                                onChange={(e) => {
+                                  setEmail(c.spoc, e.target.value);
+                                  setSuggest({ key: c.spoc, el: e.target });
+                                  setSIdx(-1);
+                                }}
+                                onBlur={(e) => {
+                                  setSuggest(null);
+                                  rememberEmail(c.spoc, e.target.value);
+                                }}
                                 className={`w-[190px] border-0 bg-transparent px-1 py-0.5 text-[13px] outline-none ${invalid ? "text-[#d93025]" : "text-[#1f1f1f]"} placeholder:text-[#b06000]`}
                               />
                             )}
@@ -466,11 +607,64 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
                     </ul>
                   )}
                   {showCc && (
-                    <div className="flex min-h-[46px] items-center gap-2.5 border-b border-[#e8eaed] text-[15px]">
+                    <div className="flex min-h-[46px] flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-[#e8eaed] py-1.5 text-[15px]" onClick={() => ccRef.current?.focus()}>
                       <label htmlFor="mail-cc" className="text-[#5f6368]">
                         Cc
                       </label>
-                      <input id="mail-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="addresses, separated by commas (added to every mail)" className="flex-1 border-0 bg-transparent py-2.5 text-[#1f1f1f] outline-none" />
+                      {ccItems.map((em) => (
+                        <span key={em} data-cc-chip={em} title={nameFor(em) || em} className="inline-flex items-center gap-1.5 rounded-full border border-[#dadce0] bg-white py-[3px] pl-3 pr-1.5 text-[13.5px] text-[#1f1f1f]">
+                          {em}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${em}`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              removeCc(em);
+                            }}
+                            className="grid h-5 w-5 place-items-center rounded-full text-base leading-none text-[#5f6368] hover:bg-[#e8eaed]"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <input
+                        id="mail-cc"
+                        ref={ccRef}
+                        autoComplete="off"
+                        value={ccDraft}
+                        placeholder={ccItems.length ? "" : "type a name or the first letter of an email"}
+                        onFocus={(e) => {
+                          setSuggest({ key: "cc", el: e.target });
+                          setSIdx(-1);
+                        }}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setSuggest({ key: "cc", el: e.target });
+                          setSIdx(-1);
+                          if (/[,;\s]/.test(v)) {
+                            // a comma / space finishes an address (also handles pasting several)
+                            const bad = [];
+                            v.split(/[,;\s]+/).filter(Boolean).forEach((p) => (looksLikeEmail(p) ? addCc(p) : bad.push(p)));
+                            setCcDraft(bad.join(" "));
+                          } else setCcDraft(v);
+                        }}
+                        onKeyDown={(e) => {
+                          if (navKeys(e)) return;
+                          if (e.key === "Enter" || e.key === ",") {
+                            if (ccDraft.trim()) {
+                              e.preventDefault();
+                              commitCcDraft();
+                            }
+                          } else if (e.key === "Backspace" && !ccDraft && ccItems.length) {
+                            removeCc(ccItems[ccItems.length - 1]);
+                          }
+                        }}
+                        onBlur={() => {
+                          setSuggest(null);
+                          commitCcDraft();
+                        }}
+                        className="min-w-[200px] flex-1 border-0 bg-transparent py-2 text-[#1f1f1f] outline-none"
+                      />
                     </div>
                   )}
 
@@ -578,6 +772,7 @@ export default function MailComposeModal({ open, onClose, recipients, skipped = 
           </>
         )}
       </div>
+      <SuggestList anchor={suggest?.el} items={suggestItems} active={sIdx} onPick={pickSuggestion} />
     </div>,
     document.body
   );
