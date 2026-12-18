@@ -6,6 +6,7 @@ import ColumnSortMenu from "./ColumnSortMenu.jsx";
 import ExportButton from "./ExportButton.jsx";
 import { downloadCsv } from "../lib/csvExport.js";
 import DonorCallsModal from "./DonorCallsModal.jsx";
+import DonorSearchBox, { rowMatchesSearch } from "./DonorSearchBox.jsx";
 import MailComposeModal from "./MailComposeModal.jsx";
 import { RemarksCell, CallsCell, remarksForExport } from "./DonorExtras.jsx";
 import { useDonorExtras } from "../lib/useDonorExtras.js";
@@ -86,6 +87,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [sortColumn, setSortColumn] = useState(null); // "account" | "amount" | "created" | null
   const [sortDir, setSortDir] = useState(null); // "asc" | "desc" | null
+  const [query, setQuery] = useState(""); // global search across every column
   // dummy setter — this modal has no pagination, but makeFilterHandlers
   // expects one to call after every toggle/select-all/clear-all.
   const [, setPageNoop] = useState(0);
@@ -144,6 +146,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
       setFilters(DEFAULT_FILTERS);
       setSortColumn(null);
       setSortDir(null);
+      setQuery("");
     }
   }, [open, title]);
 
@@ -200,7 +203,8 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
         matchesFilter(d.type, filters.type) &&
         matchesFilter(d.donorType, filters.donorType) &&
         (!hasCategory || matchesFilter(d.category, filters.category)) &&
-        (!hasStages || matchesFilter(d.stage, filters.stageName))
+        (!hasStages || matchesFilter(d.stage, filters.stageName)) &&
+        rowMatchesSearch(d, query)
     );
     if (sortColumn && sortDir) {
       // Dates: oldest first = ascending. A deal with no date goes last either way.
@@ -222,7 +226,7 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
       });
     }
     return out;
-  }, [rows, hasCategory, hasStages, filters, sortColumn, sortDir]);
+  }, [rows, hasCategory, hasStages, filters, sortColumn, sortDir, query]);
 
   // Sums whatever's currently shown, so this updates as the column
   // filters narrow the list — same idea as the donor count next to it.
@@ -311,9 +315,12 @@ function DonorDrilldownModalView({ open, onClose, monthName, fy, title, donors, 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg-navy-900 text-white px-5 py-3 flex items-center justify-between shrink-0 gap-3">
-          <p className="font-display font-semibold text-sm min-w-0">
-            {heading} — {moneyCr(totalAmount)} · {filtered.length} donor{filtered.length !== 1 ? "s" : ""}
+          <p className="font-display font-semibold text-sm shrink-0">
+            {heading} — {moneyCr(totalAmount)} · {query.trim() ? `${filtered.length} of ${rows.length}` : filtered.length} donor{(query.trim() ? rows.length : filtered.length) !== 1 ? "s" : ""}
           </p>
+          <div className="flex-1 min-w-[150px] max-w-[240px] mx-auto">
+            <DonorSearchBox value={query} onChange={setQuery} />
+          </div>
           <div className="flex items-center gap-3 shrink-0">
             {selectable && selectedRows.length > 0 && (
               <button
