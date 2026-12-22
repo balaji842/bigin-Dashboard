@@ -727,7 +727,17 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
     const type = [...new Set(entries.map((e) => e.type))].join(" / ");
     const monthLabel = [...new Set(entries.map((e) => e.month).filter(Boolean))].join(", ");
     const last = entries[entries.length - 1];
-    return { amount, type, month: monthLabel, kam: last.kam, platform: last.platform, spoc: last.spoc };
+    // amount per Type (Cash / Kind / School Engagement), for a donor who gave more than one
+    const perType = {};
+    for (const e of entries) perType[e.type] = (perType[e.type] || 0) + e.amount;
+    const rank = (t) => {
+      const i = ["Cash", "Kind", "School Engagement"].indexOf(t);
+      return i < 0 ? 99 : i;
+    };
+    const split = Object.entries(perType)
+      .map(([t, a]) => ({ type: t, amount: a }))
+      .sort((x, y) => rank(x.type) - rank(y.type) || String(x.type).localeCompare(String(y.type)));
+    return { amount, type, split, month: monthLabel, kam: last.kam, platform: last.platform, spoc: last.spoc };
   }
 
   // Amount per month for a donor's entries, in the same first-seen order
@@ -802,9 +812,11 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
         category,
         fy1Amount: a1.amount,
         fy1Type: a1.type,
+        fy1TypeSplit: a1.split,
         fy1Month: a1.month,
         fy2Amount: a2.amount,
         fy2Type: a2.type,
+        fy2TypeSplit: a2.split,
         fy2Month: a2.month,
         fy2MonthSplit: monthSplitOf(fy2All),
         diffAmount,
@@ -820,6 +832,7 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
         category,
         fy1Amount: a1.amount,
         fy1Type: a1.type,
+        fy1TypeSplit: a1.split,
         kam: a1.kam,
         spoc: a1.spoc,
       });
@@ -835,9 +848,11 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
           category,
           fy1Amount: a1.amount,
           fy1Type: a1.type,
+        fy1TypeSplit: a1.split,
           fy1Month: a1.month,
           fy2Amount: a2.amount,
           fy2Type: a2.type,
+        fy2TypeSplit: a2.split,
           platform: a2.platform,
           kam: a2.kam,
           spoc: a2.spoc,
@@ -851,6 +866,7 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
           priorSummary: priorYearsLabel(info.byFY),
           fy2Amount: a2.amount,
           fy2Type: a2.type,
+        fy2TypeSplit: a2.split,
           platform: a2.platform,
           kam: a2.kam,
           spoc: a2.spoc,
@@ -864,6 +880,7 @@ export function buildMonthDonorBreakdown(donors, fy1, fy2, month, categoryMap = 
           category,
           fy2Amount: a2.amount,
           fy2Type: a2.type,
+        fy2TypeSplit: a2.split,
           platform: a2.platform,
           kam: a2.kam,
           spoc: a2.spoc,

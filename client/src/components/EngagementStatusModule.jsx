@@ -441,6 +441,39 @@ const FILTERABLE_KEYS = ["fy1Type", "fy1Month", "fy2Type", "fy2Month", "engaged"
 // Numeric columns: sort only, no filter.
 const SORTABLE_KEYS = ["fy1Amount", "fy2Amount"];
 
+// Type of Engagement filter: every option is a donor's COMBINATION of Types in that
+// year (Cash, Kind, School Engagement, Cash / Kind, ...), and the filter is multi-select.
+const TYPE_ORDER = ["Cash", "Kind", "School Engagement"];
+const ALL_COMBOS = [
+  "Cash",
+  "Kind",
+  "School Engagement",
+  "Cash / Kind",
+  "Cash / School Engagement",
+  "Kind / School Engagement",
+  "Cash / Kind / School Engagement",
+];
+const typeRank = (t) => {
+  const i = TYPE_ORDER.indexOf(t);
+  return i < 0 ? 99 : i;
+};
+const comboOf = (types) =>
+  [...types].sort((a, b) => typeRank(a) - typeRank(b) || String(a).localeCompare(String(b))).join(" / ");
+const comboRank = (c) => {
+  const i = ALL_COMBOS.indexOf(c);
+  return i < 0 ? 100 : i;
+};
+// account -> Set of the Types that donor gave in one year (typeKey: "fy1Type" | "fy2Type")
+const donorTypeSets = (rows, typeKey) => {
+  const byAccount = new Map();
+  for (const r of rows) {
+    if (!r[typeKey]) continue;
+    if (!byAccount.has(r.account)) byAccount.set(r.account, new Set());
+    byAccount.get(r.account).add(r[typeKey]);
+  }
+  return byAccount;
+};
+
 // How to read each column's comparable value off a row.
 const COLUMN_DEFS = {
   fy1Type: (r) => r.fy1Type || "",
@@ -584,9 +617,9 @@ export default function EngagementStatusModule() {
   // combination, not "off".
   const typesInData = useMemo(() => {
     const out = { fy1Type: new Set(), fy2Type: new Set() };
-    for (const r of data?.rows || []) {
-      if (r.fy1Type) out.fy1Type.add(r.fy1Type);
-      if (r.fy2Type) out.fy2Type.add(r.fy2Type);
+    // now the COMBINATIONS that exist (Cash / Kind, ...), not the single Types
+    for (const key of ["fy1Type", "fy2Type"]) {
+      for (const types of donorTypeSets(data?.rows || [], key).values()) out[key].add(comboOf(types));
     }
     return out;
   }, [data]);
@@ -744,7 +777,8 @@ export default function EngagementStatusModule() {
         if (r.fy2Type) add(fy2Types, r.account, r.fy2Type);
       }
       // exactly the ticked Types — no more, no fewer
-      const exactly = (types, ticked) => !!types && types.size === ticked.length && ticked.every((t) => types.has(t));
+      // the donor's whole combination in that year must be one of the ticked options
+      const exactly = (types, ticked) => !!types && ticked.includes(comboOf(types));
 
       baseRows = monthRows.filter(
         (r) =>
@@ -810,6 +844,12 @@ export default function EngagementStatusModule() {
         const dealsKey = key === "fy1Month" ? "fy1Deals" : "fy2Deals";
         pool.forEach((r) => (r[dealsKey] || []).forEach((d) => d.month && set.add(d.month)));
         out[key] = [...set].sort((a, b) => CALENDAR_MONTHS.indexOf(a) - CALENDAR_MONTHS.indexOf(b));
+        continue;
+      }
+      if (key === "fy1Type" || key === "fy2Type") {
+        // one option per combination of Types a donor gave that year
+        for (const types of donorTypeSets(pool, key).values()) set.add(comboOf(types));
+        out[key] = [...set].sort((a, b) => comboRank(a) - comboRank(b) || a.localeCompare(b));
         continue;
       }
       pool.forEach((r) => {

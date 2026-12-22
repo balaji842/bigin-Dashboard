@@ -227,6 +227,25 @@ function SortTh({ label, field, table, align, style, className = "" }) {
   );
 }
 
+// A donor who gave more than one Type in the year: the total, then each Type's amount under it.
+function AmountWithSplit({ amount, split }) {
+  const parts = Array.isArray(split) ? split.filter((s) => s && s.type) : [];
+  return (
+    <>
+      {moneyCr(amount)}
+      {parts.length > 1 && (
+        <div className="mt-0.5 space-y-0.5 text-[11px] font-normal leading-tight text-slate-500">
+          {parts.map((s) => (
+            <div key={s.type}>
+              {s.type} <span className="font-medium text-slate-700">{moneyCr(s.amount)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 const slug = (s) =>
   String(s)
     .toLowerCase()
@@ -524,9 +543,9 @@ function MonthDonorBreakdownModalView({
                           <tr key={i} className={i % 2 === 1 ? "bg-slate-50" : ""}>
                             <td style={NUM_STYLE} className={`px-4 py-2 text-slate-400 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                             <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
-                            <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy1Amount)}</td>
+                            <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy1Amount} split={r.fy1TypeSplit} /></td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy1Type}</td>
-                            <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
+                            <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy2Amount} split={r.fy2TypeSplit} /></td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                             {showMonthCol && (
                               <td className="px-4 py-2 whitespace-nowrap">
@@ -582,7 +601,7 @@ function MonthDonorBreakdownModalView({
                           <tr key={i} className={i % 2 === 1 ? "bg-slate-50" : ""}>
                             <td style={NUM_STYLE} className={`px-4 py-2 text-slate-400 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                             <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
-                            <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy1Amount)}</td>
+                            <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy1Amount} split={r.fy1TypeSplit} /></td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.fy1Type}</td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
                             <td className="px-4 py-2 whitespace-nowrap">{r.spoc}</td>
@@ -636,11 +655,11 @@ function MonthDonorBreakdownModalView({
                             <tr key={i} className={i % 2 === 1 ? "bg-slate-50" : ""}>
                               <td style={NUM_STYLE} className={`px-4 py-2 text-slate-400 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                               <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
-                              <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy1Amount)}</td>
+                              <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy1Amount} split={r.fy1TypeSplit} /></td>
                               <td className="px-4 py-2 whitespace-nowrap">
                                 {r.fy1Type}{r.fy1Month ? ` (${r.fy1Month})` : ""}
                               </td>
-                              <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
+                              <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy2Amount} split={r.fy2TypeSplit} /></td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
@@ -690,7 +709,7 @@ function MonthDonorBreakdownModalView({
                             <tr key={i} className={i % 2 === 1 ? "bg-slate-50" : ""}>
                               <td style={NUM_STYLE} className={`px-4 py-2 text-slate-400 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                               <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
-                              <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
+                              <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy2Amount} split={r.fy2TypeSplit} /></td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
@@ -742,7 +761,7 @@ function MonthDonorBreakdownModalView({
                               <td style={NUM_STYLE} className={`px-4 py-2 text-slate-400 z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{i + 1}</td>
                               <td style={DONOR_STYLE} className={`px-4 py-2 font-medium text-navy-900 break-words z-10 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>{r.account}</td>
                               <td className="px-4 py-2 text-xs text-slate-500 whitespace-nowrap">{r.priorSummary}</td>
-                              <td className="px-4 py-2 text-right whitespace-nowrap">{moneyCr(r.fy2Amount)}</td>
+                              <td className="px-4 py-2 text-right whitespace-nowrap"><AmountWithSplit amount={r.fy2Amount} split={r.fy2TypeSplit} /></td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.fy2Type}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.platform}</td>
                               <td className="px-4 py-2 whitespace-nowrap">{r.kam}</td>
