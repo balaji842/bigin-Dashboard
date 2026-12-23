@@ -37,6 +37,7 @@ import {
 import { getNotes, invalidateNotesCache } from "../lib/notesCache.js";
 import { buildFollowUps } from "../lib/followUps.js";
 import { runReminders, startReminderScheduler } from "../lib/followUpReminders.js";
+import { runMeetingReminders } from "../lib/meetingReminders.js";
 import crypto from "crypto";
 import { getCompanyActivity } from "../lib/companyActivity.js";
 import { getContactToAccount } from "../lib/contactsCache.js";
@@ -1335,7 +1336,17 @@ router.get("/crm-analysis/follow-ups/send-reminders", async (req, res) => {
   const want = Buffer.from(secret);
   if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(401).json({ error: "Wrong key." });
   try {
-    res.json(await runReminders({ dry: req.query.dry === "1", ignoreWindow: req.query.force === "1" }));
+    const opts = { dry: req.query.dry === "1", ignoreWindow: req.query.force === "1" };
+    const followUps = await runReminders(opts);
+    // meeting reminders (Meetings page) go out in the same run; a problem there never stops the follow-up mails
+    let meetings;
+    try {
+      meetings = await runMeetingReminders(opts);
+    } catch (e) {
+      console.error("[meeting-reminders]", e.message);
+      meetings = { error: e.message };
+    }
+    res.json({ ...followUps, meetings });
   } catch (err) {
     console.error("[reminders]", err.message);
     res.status(500).json({ error: err.message });
