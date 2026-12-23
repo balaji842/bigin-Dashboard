@@ -55,6 +55,21 @@ const emailFor = (map, spoc) => {
   return hit ? map[hit] : "";
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// every real reminder is copied to Rajesh and Balaji (never on a test mail, never twice)
+const ccFor = (map, to) => {
+  const keys = Object.keys(map || {});
+  const seen = new Set([String(to).toLowerCase()]);
+  const out = [];
+  for (const name of ["rajesh", "balaji"]) {
+    const k = keys.find((x) => x.trim().toLowerCase() === name) || keys.find((x) => x.trim().toLowerCase().split(/\s+/)[0] === name);
+    const a = k ? map[k] : "";
+    if (isEmail(a) && !addressProblem(a) && !seen.has(a.toLowerCase())) {
+      seen.add(a.toLowerCase());
+      out.push(a);
+    }
+  }
+  return out;
+};
 
 /* ───────────── what has already been sent ───────────── */
 function readLog() {
@@ -94,7 +109,7 @@ function buildReminderEmail({ spoc, kind, followDate, items, live, realEmail }) 
     .join("");
   const banner = live
     ? ""
-    : `<div style="background:#fef7e0;color:#5f4b00;padding:10px 14px;font-size:13px;border-bottom:1px solid #f0e2a8">TEST MODE: when live, this mail goes to ${esc(spoc)}${realEmail ? ` (${esc(realEmail)})` : " (no email saved yet)"}.</div>`;
+    : `<div style="background:#fef7e0;color:#5f4b00;padding:10px 14px;font-size:13px;border-bottom:1px solid #f0e2a8">TEST MODE: when live, this mail goes to ${esc(spoc)}${realEmail ? ` (${esc(realEmail)})` : " (no email saved yet)"}, with Rajesh and Balaji in Cc.</div>`;
   const html =
     `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f4f6fb">` +
     `<div style="background:#f4f6fb;padding:12px 6px;font-family:Inter,Segoe UI,Arial,sans-serif"><div style="max-width:700px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e6ebf3;overflow:hidden">` +
@@ -182,7 +197,7 @@ export async function runReminders({ now = new Date(), ignoreWindow = false, dry
     }
     const mail = buildReminderEmail({ spoc: g.spoc, kind: g.kind, followDate: g.followDate, items: g.items, live, realEmail: g.realEmail });
     try {
-      await sendMail({ to: g.to, toName: g.spoc, subject: mail.subject, html: mail.html, text: mail.text });
+      await sendMail({ to: g.to, toName: g.spoc, cc: live ? ccFor(emails, g.to) : [], subject: mail.subject, html: mail.html, text: mail.text });
       const at = new Date().toISOString();
       for (const k of g.keys) log.sent[k] = { at, to: g.to, spoc: g.spoc, live };
       writeLog(log); // remembered straight away, so a crash can't make it send twice

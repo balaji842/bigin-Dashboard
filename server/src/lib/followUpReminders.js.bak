@@ -214,6 +214,13 @@ export function startReminderScheduler() {
     lastRunDay = day;
     try {
       const r = await runReminders();
+      try {
+        const { runMeetingReminders } = await import("./meetingReminders.js");
+        const m = await runMeetingReminders();
+        console.log(`[reminders] meetings ${day}: sent ${m.sent.length}, skipped ${m.skipped.length}, failed ${m.failed.length}${m.live ? "" : " (test mode)"}`);
+      } catch (e) {
+        console.error("[reminders] meeting reminders failed:", e.message);
+      }
       console.log(`[reminders] ${day}: sent ${r.sent.length}, skipped ${r.skipped.length}, failed ${r.failed.length}${r.live ? "" : " (test mode)"}`);
     } catch (e) {
       lastRunDay = null; // try again at the next tick

@@ -1337,11 +1337,15 @@ router.get("/crm-analysis/follow-ups/send-reminders", async (req, res) => {
   if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(401).json({ error: "Wrong key." });
   try {
     const opts = { dry: req.query.dry === "1", ignoreWindow: req.query.force === "1" };
+    // ?job=soon -> only the "meeting starts in 1 hour / 30 minutes" mails (the every-10-minutes cron job)
+    if (req.query.job === "soon") {
+      return res.json({ job: "soon", meetings: await runMeetingReminders({ ...opts, mode: "soon" }) });
+    }
+    // otherwise the 10:00 AM job: follow-up reminders + meeting reminders (day before and meeting day)
     const followUps = await runReminders(opts);
-    // meeting reminders (Meetings page) go out in the same run; a problem there never stops the follow-up mails
     let meetings;
     try {
-      meetings = await runMeetingReminders(opts);
+      meetings = await runMeetingReminders({ ...opts, mode: "daily" });
     } catch (e) {
       console.error("[meeting-reminders]", e.message);
       meetings = { error: e.message };
@@ -1358,7 +1362,7 @@ router.get("/crm-analysis/follow-ups/send-reminders", async (req, res) => {
 // The Meetings page: Bigin Events (Activities -> Events) that carry a
 // "Meeting Update Tracker" of Collector Meetings, Department Meetings, Donor
 // Meetings, School Visits or Grants — the same five views Bigin shows. Newest first.
-const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits", "Grants"];
+const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits", "Grants", "Internal Meetings"];
 const plain = (v) => {
   if (v == null) return "";
   if (Array.isArray(v)) return v.map(plain).filter(Boolean).join(", ");

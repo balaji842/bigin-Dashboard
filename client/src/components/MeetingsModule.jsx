@@ -12,6 +12,7 @@ const TAB_STYLE = {
   "Donor Meetings": "from-emerald-600 to-teal-600",
   "School Visits": "from-amber-500 to-orange-500",
   "Grants": "from-rose-500 to-pink-600",
+  "Internal Meetings": "from-slate-600 to-slate-800",
   "Follow ups": "from-cyan-500 to-sky-600",
 };
 const FOLLOW = "Follow ups";
@@ -311,7 +312,7 @@ export default function MeetingsModule() {
   return (
     <div className="space-y-5">
       {/* The four Bigin views as tabs (left) and the date range (right), on one row */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {types.map((t) => {
           const active = t === tab;
           return (
@@ -319,14 +320,14 @@ export default function MeetingsModule() {
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] font-semibold whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-semibold whitespace-nowrap transition-all ${
                 active
                   ? `bg-gradient-to-r ${TAB_STYLE[t] || "from-indigo-600 to-purple-600"} text-white shadow-md`
                   : "bg-white border border-slate-200 text-navy-900 hover:border-slate-300"
               }`}
             >
               {t}
-              <span className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${active ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"}`}>
+              <span className={`rounded-full px-1 py-0.5 text-[10.5px] leading-none ${active ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"}`}>
                 {counts[t] || 0}
               </span>
             </button>

@@ -7,10 +7,17 @@ import { sendMail, logMail, getSpocEmails, addressProblem, isEmail, esc, mailSta
 // Reminder mails to SPOCs about their MEETINGS (the Meetings page: Collector Meetings,
 // Department Meetings, Donor Meetings, School Visits, Grants — Bigin Events).
 //
-// For every meeting that has not started yet, each SPOC named on it gets two mails, both at
-// about 10:00 AM IST: the day BEFORE the meeting ("before") and ON the meeting day ("day").
-// A SPOC with several meetings on the same day gets ONE mail listing them all.
+// For every meeting that has not started yet, each SPOC named on it gets three mails:
+//   - the day BEFORE the meeting, 10:00 AM IST            ("before")
+//   - ON the meeting day, 10:00 AM IST                    ("day")
+//   - shortly before the meeting starts                   ("soon"): 1 hour before, or
+//     30 minutes before for an Internal Meeting
+// A SPOC with several meetings in the same mail slot gets ONE mail listing them all.
 // A meeting that is already over (or has started by 10:00 AM) gets no same-day mail.
+// Every real mail is copied (Cc) to Rajesh and Balaji; in test mode there is no Cc.
+//
+// runMeetingReminders({ mode: "daily" })  -> the 10:00 AM mails (the daily cron job)
+// runMeetingReminders({ mode: "soon" })   -> the "starting soon" mails (a cron job every 10 minutes)
 //
 // It runs from the same link / timer as the follow-up reminders (followUpReminders.js) and
 // uses the same settings: REMINDER_LIVE=1 sends to the real SPOCs; without it every mail goes
@@ -23,7 +30,12 @@ const LOG_FILE = process.env.REMINDER_LOG_FILE
 const IST = "Asia/Kolkata";
 const START = 10 * 60;
 const END = 12 * 60;
-export const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits", "Grants"];
+export const MEETING_TYPES = ["Collector Meetings", "Department Meetings", "Donor Meetings", "School Visits", "Grants", "Internal Meetings"];
+// how long before the start the "starting soon" mail goes out
+const leadMinutesFor = (type) => (type === "Internal Meetings" ? 30 : 60);
+const leadText = (min) => (min === 60 ? "1 hour" : `${min} minutes`);
+const SOON_SLACK = 15; // a mail goes out when the meeting is between (lead - 15) and lead minutes away
+const CC_NAMES = ["Rajesh", "Balaji"];
 
 /* ───────────── small helpers ───────────── */
 function istParts(now) {
@@ -54,8 +66,21 @@ const emailFor = (map, spoc) => {
   const keys = Object.keys(map || {});
   const find = (want) => keys.find((k) => k.trim().toLowerCase() === want);
   const name = String(spoc || "").trim().toLowerCase();
-  const hit = find(name) || find(name.split(/\s+/)[0]);
+  const hit = find(name) || find(name.split(/\s+/)[0]) || keys.find((k) => k.trim().toLowerCase().split(/\s+/)[0] === name);
   return hit ? map[hit] : "";
+};
+// Rajesh and Balaji are copied on every real reminder (never on a test, and never twice)
+const ccFor = (map, to) => {
+  const seen = new Set([String(to).toLowerCase()]);
+  const out = [];
+  for (const name of CC_NAMES) {
+    const a = emailFor(map, name);
+    if (isEmail(a) && !addressProblem(a) && !seen.has(a.toLowerCase())) {
+      seen.add(a.toLowerCase());
+      out.push(a);
+    }
+  }
+  return out;
 };
 const singular = (type) => type.replace(/s$/i, "").toLowerCase();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,12 +107,19 @@ function writeLog(log) {
 }
 
 /* ───────────── the mail ───────────── */
-export function buildMeetingEmail({ spoc, kind, meetingDay, items, live, realEmail }) {
+export function buildMeetingEmail({ spoc, kind, meetingDay, items, live, realEmail, leadMin = 60 }) {
   const nice = niceDate(meetingDay);
-  const when = kind === "before" ? `tomorrow, ${nice}` : `today, ${nice}`;
+  const soon = kind === "soon";
+  const when = soon ? `starting in ${leadText(leadMin)}, today at ${items[0].startText}` : kind === "before" ? `tomorrow, ${nice}` : `today, ${nice}`;
   const n = items.length;
   const word = kind === "before" ? "tomorrow" : "today";
-  const base = n === 1 ? `Meeting ${word} (${nice}): ${items[0].title}` : `${n} meetings ${word} (${nice})`;
+  const base = soon
+    ? n === 1
+      ? `Meeting in ${leadText(leadMin)} (${items[0].startText}): ${items[0].title}`
+      : `${n} meetings in ${leadText(leadMin)}`
+    : n === 1
+    ? `Meeting ${word} (${nice}): ${items[0].title}`
+    : `${n} meetings ${word} (${nice})`;
   const subject = live ? base : `[TEST – for ${spoc}] ${base}`;
   const appUrl = String(process.env.APP_URL || "https://bigin-dashboard.onrender.com").replace(/\/+$/, "");
   const sign = process.env.MAIL_SIGN_NAME || "CRM Technical Team";
@@ -101,15 +133,16 @@ export function buildMeetingEmail({ spoc, kind, meetingDay, items, live, realEma
     .join("");
   const banner = live
     ? ""
-    : `<div style="background:#fef7e0;color:#5f4b00;padding:10px 14px;font-size:13px;border-bottom:1px solid #f0e2a8">TEST MODE: when live, this mail goes to ${esc(spoc)}${realEmail ? ` (${esc(realEmail)})` : " (no email saved yet)"}.</div>`;
+    : `<div style="background:#fef7e0;color:#5f4b00;padding:10px 14px;font-size:13px;border-bottom:1px solid #f0e2a8">TEST MODE: when live, this mail goes to ${esc(spoc)}${realEmail ? ` (${esc(realEmail)})` : " (no email saved yet)"}, with Rajesh and Balaji in Cc.</div>`;
   const intro = n === 1 ? `a ${esc(singular(items[0].type))}` : `${n} meetings`;
+  const lead = soon ? `This is a reminder that you have ${intro} ${esc(when)}.` : `This is a reminder that you have ${intro} <b>${esc(when)}</b>.`;
   const html =
     `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f4f6fb">` +
     `<div style="background:#f4f6fb;padding:12px 6px;font-family:Inter,Segoe UI,Arial,sans-serif"><div style="max-width:760px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e6ebf3;overflow:hidden">` +
-    `<div style="background:#0f1b3d;color:#ffffff;padding:16px;font-size:16px;font-weight:600">Meeting reminder</div>${banner}` +
+    `<div style="background:#0f1b3d;color:#ffffff;padding:16px;font-size:16px;font-weight:600">${soon ? "Meeting starting soon" : "Meeting reminder"}</div>${banner}` +
     `<div style="padding:20px 16px;font-size:15px;line-height:1.6;color:#1f2937">` +
     `<p style="margin:0 0 12px">Dear ${esc(spoc)},</p>` +
-    `<p style="margin:0 0 12px">This is a reminder that you have ${intro} <b>${esc(when)}</b>.</p>` +
+    `<p style="margin:0 0 12px">${lead}</p>` +
     `<div style="overflow-x:auto;margin:12px 0;border:1px solid #e6ebf3;border-radius:10px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse"><thead><tr>${th("Type")}${th("Meeting")}${th("Date &amp; time")}${th("Venue")}${th("Agenda")}</tr></thead><tbody>${rows}</tbody></table></div>` +
     `<p style="margin:16px 0"><a href="${esc(appUrl)}/meetings" style="background:#0b57d0;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600">Open Meetings</a></p>` +
     `<p style="margin:0">Regards,<br>${esc(sign)}</p></div>` +
@@ -123,13 +156,16 @@ export function buildMeetingEmail({ spoc, kind, meetingDay, items, live, realEma
 }
 
 /* ───────────── the job ───────────── */
-// dry = only report what WOULD be sent. ignoreWindow = run outside 10:00-12:00 IST (manual testing).
-export async function runMeetingReminders({ now = new Date(), ignoreWindow = false, dry = false } = {}) {
+// mode "daily": the 10:00 AM mails (day before + meeting day), sent only 10:00-12:00 IST.
+// mode "soon":  the "starting soon" mails (1 hour / 30 minutes before the meeting).
+// dry = only report what WOULD be sent. ignoreWindow = ignore the time window (manual testing):
+//   in "soon" mode that means every meeting starting within its lead time, not just the last 15 minutes of it.
+export async function runMeetingReminders({ now = new Date(), ignoreWindow = false, dry = false, mode = "daily" } = {}) {
   const { day, minutes } = istParts(now);
   const live = process.env.REMINDER_LIVE === "1";
   const testTo = String(process.env.REMINDER_TEST_TO || "balaji@mbyom.com").trim();
-  const result = { day, live, dry, sent: [], wouldSend: [], skipped: [], failed: [] };
-  if (!ignoreWindow && (minutes < START || minutes >= END)) {
+  const result = { mode, day, live, dry, sent: [], wouldSend: [], skipped: [], failed: [] };
+  if (mode === "daily" && !ignoreWindow && (minutes < START || minutes >= END)) {
     result.notRun = "Outside the 10:00 AM - 12:00 noon IST sending window.";
     return result;
   }
@@ -142,19 +178,29 @@ export async function runMeetingReminders({ now = new Date(), ignoreWindow = fal
   const log = readLog();
   const emails = getSpocEmails();
 
-  const groups = new Map(); // "spoc|kind" -> { spoc, kind, meetingDay, to, realEmail, items, keys }
+  const groups = new Map(); // "spoc|kind[|lead]" -> { spoc, kind, meetingDay, leadMin, to, cc, realEmail, items, keys }
   for (const e of events) {
     const type = plain(e.Meeting_Update_Tracker);
     if (!MEETING_TYPES.includes(type)) continue;
     const startAt = e.Start_DateTime ? new Date(e.Start_DateTime) : null;
     if (!startAt || Number.isNaN(startAt.getTime())) continue;
     const meetingDay = istParts(startAt).day;
-    const kind = meetingDay === day ? "day" : meetingDay === tomorrow ? "before" : null;
-    if (!kind) continue;
     const title = plain(e.Event_Title);
-    if (kind === "day" && startAt.getTime() <= now.getTime()) {
-      result.skipped.push({ meeting: title, type, kind, reason: "already started or over" });
-      continue;
+    let kind = null;
+    let leadMin = 0;
+    if (mode === "soon") {
+      leadMin = leadMinutesFor(type);
+      const away = (startAt.getTime() - now.getTime()) / 60000; // minutes until the meeting
+      if (away <= 0 || away > leadMin) continue;
+      if (!ignoreWindow && away <= leadMin - SOON_SLACK) continue;
+      kind = "soon";
+    } else {
+      kind = meetingDay === day ? "day" : meetingDay === tomorrow ? "before" : null;
+      if (!kind) continue;
+      if (kind === "day" && startAt.getTime() <= now.getTime()) {
+        result.skipped.push({ meeting: title, type, kind, reason: "already started or over" });
+        continue;
+      }
     }
     const endAt = e.End_DateTime ? new Date(e.End_DateTime) : null;
     const timeText = endAt && !Number.isNaN(endAt.getTime()) ? `${timeOf(startAt)} – ${timeOf(endAt)}` : timeOf(startAt);
@@ -163,9 +209,10 @@ export async function runMeetingReminders({ now = new Date(), ignoreWindow = fal
       result.skipped.push({ meeting: title, type, kind, reason: "no SPOC on the meeting" });
       continue;
     }
-    const item = { title, type, timeText, venue: plain(e.Venue), agenda: plain(e.Agenda) };
+    const item = { title, type, timeText, startText: timeOf(startAt), venue: plain(e.Venue), agenda: plain(e.Agenda) };
     for (const spoc of spocs) {
-      const key = `${e.id}|${kind}|${meetingDay}|${spoc.toLowerCase()}`;
+      // a soon mail is tied to the exact start time, so a rescheduled meeting gets a fresh reminder
+      const key = kind === "soon" ? `${e.id}|soon|${startAt.toISOString()}|${spoc.toLowerCase()}` : `${e.id}|${kind}|${meetingDay}|${spoc.toLowerCase()}`;
       if (log.sent[key]) {
         result.skipped.push({ meeting: title, type, kind, spoc, reason: "already sent" });
         continue;
@@ -181,8 +228,8 @@ export async function runMeetingReminders({ now = new Date(), ignoreWindow = fal
         result.skipped.push({ meeting: title, type, kind, spoc, reason: problem });
         continue;
       }
-      const gk = `${spoc.toLowerCase()}|${kind}`;
-      if (!groups.has(gk)) groups.set(gk, { spoc, kind, meetingDay, to, realEmail, items: [], keys: [] });
+      const gk = `${spoc.toLowerCase()}|${kind}|${leadMin}`;
+      if (!groups.has(gk)) groups.set(gk, { spoc, kind, meetingDay, leadMin, to, cc: live ? ccFor(emails, to) : [], realEmail, items: [], keys: [] });
       const g = groups.get(gk);
       g.items.push(item);
       g.keys.push(key);
@@ -190,23 +237,23 @@ export async function runMeetingReminders({ now = new Date(), ignoreWindow = fal
   }
 
   for (const g of groups.values()) {
-    g.items.sort((a, b) => a.timeText.localeCompare(b.timeText));
+    g.items.sort((a, b) => a.startText.localeCompare(b.startText));
     if (dry) {
-      result.wouldSend.push({ spoc: g.spoc, to: g.to, kind: g.kind, meetingDay: g.meetingDay, meetings: g.items.map((i) => `${i.type}: ${i.title}`) });
+      result.wouldSend.push({ spoc: g.spoc, to: g.to, cc: g.cc, kind: g.kind, meetingDay: g.meetingDay, meetings: g.items.map((i) => `${i.type}: ${i.title} (${i.timeText})`) });
       continue;
     }
     if (!dailyAllowance(1).ok) {
       result.failed.push({ spoc: g.spoc, kind: g.kind, error: "today's mail limit reached" });
       continue;
     }
-    const mail = buildMeetingEmail({ spoc: g.spoc, kind: g.kind, meetingDay: g.meetingDay, items: g.items, live, realEmail: g.realEmail });
+    const mail = buildMeetingEmail({ spoc: g.spoc, kind: g.kind, meetingDay: g.meetingDay, items: g.items, live, realEmail: g.realEmail, leadMin: g.leadMin });
     try {
-      await sendMail({ to: g.to, toName: g.spoc, subject: mail.subject, html: mail.html, text: mail.text });
+      await sendMail({ to: g.to, toName: g.spoc, cc: g.cc, subject: mail.subject, html: mail.html, text: mail.text });
       const at = new Date().toISOString();
       for (const k of g.keys) log.sent[k] = { at, to: g.to, spoc: g.spoc, live };
       writeLog(log); // remembered straight away, so a crash can't make it send twice
-      logMail({ ok: true, kind: "meeting reminder", spoc: g.spoc, to: g.to, subject: mail.subject, donors: g.items.length });
-      result.sent.push({ spoc: g.spoc, to: g.to, kind: g.kind, meetings: g.items.map((i) => `${i.type}: ${i.title}`) });
+      logMail({ ok: true, kind: "meeting reminder", spoc: g.spoc, to: g.to, cc: g.cc, subject: mail.subject, donors: g.items.length });
+      result.sent.push({ spoc: g.spoc, to: g.to, cc: g.cc, kind: g.kind, meetings: g.items.map((i) => `${i.type}: ${i.title}`) });
     } catch (err) {
       logMail({ ok: false, kind: "meeting reminder", spoc: g.spoc, to: g.to, subject: mail.subject, error: err.message });
       result.failed.push({ spoc: g.spoc, kind: g.kind, error: err.message });
@@ -214,8 +261,8 @@ export async function runMeetingReminders({ now = new Date(), ignoreWindow = fal
     }
     await sleep(150);
   }
-  if (!dry) {
-    log.lastRun = { at: new Date().toISOString(), day, live, sent: result.sent.length, skipped: result.skipped.length, failed: result.failed.length };
+  if (!dry && (groups.size > 0 || mode === "daily")) {
+    log.lastRun = { at: new Date().toISOString(), mode, day, live, sent: result.sent.length, skipped: result.skipped.length, failed: result.failed.length };
     writeLog(log);
   }
   return result;
